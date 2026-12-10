@@ -27,10 +27,19 @@ jobs:
         shell: bash
         run: bash tools/sync_src.sh
 
+      # Reproducibility pin (2026-12-10): the ttihp27a branch of the action moved
+      # from LibreLane 3.1.0.dev4 to 3.1.0rc1, and rc1's detailed router fails on
+      # this design with [DRT-0218] "Guide is not connected to design" even though
+      # the exact same RTL+config passed the full flow (GDS + precheck 10/10 +
+      # gate-level) on 2026-11-17. Pin the known-good toolchain inputs so the
+      # submission is reproducible; winners are re-hardened by Tiny Tapeout with
+      # the current flow after the deadline.
       - name: Build GDS
         uses: TinyTapeout/tt-gds-action@ttihp27a
         with:
           pdk: ihp-sg13cmos5l # or ihp-sg13g2
+          librelane-version: "3.1.0.dev4"
+          tools-ref: "8f7b5060d7f6df73bfd2e0b8d8fa0fd1dca0a0b1"  # tt-support-tools @ 2026-11-16
 
   precheck:
     needs: gds
@@ -38,6 +47,8 @@ jobs:
     steps:
       - name: Run Tiny Tapeout Precheck
         uses: TinyTapeout/tt-gds-action/precheck@ttihp27a
+        with:
+          tools-ref: "8f7b5060d7f6df73bfd2e0b8d8fa0fd1dca0a0b1"  # match the GDS flow tools
 
   gl_test:
     needs: gds
