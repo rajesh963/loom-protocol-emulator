@@ -55,7 +55,7 @@ JTAG TAP, CAN 2.0A, DMX512, MIDI, NEC-IR, SWD target and HDMI-CEC.
 
 - **RTL: 65/65 tests pass on both memory builds** (FF and SRAM-1024; ≈315 s each),
   reproducible from a clean clone.
-- **Gate-level: 65 tests, expected 61 pass / 4 skips** on the hardened netlist
+- **Gate-level: 65 tests, 61 pass / 4 skips (measured)** on the hardened netlist
   (the 4 skips are the RTL-backdoor-dependent tests; CI evidence is `results.xml`
   plus the job-log matrix).
 - **100/100 differential co-simulation seeds** against an independent,

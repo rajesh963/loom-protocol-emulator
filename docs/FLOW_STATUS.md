@@ -181,7 +181,7 @@ exclusively a **detailed-routing time budget**.
 
 **The GDS build succeeded.** Full LibreLane flow in **~2.5 h**, both routing stages clean, Tiny Tapeout
 **precheck 10/10**, and after the DMEM-initialisation fix the **gate-level suite is green too**
-(`TESTS=65 PASS=61 FAIL=0 SKIP=4` expected for the 65-test suite; the measured run `44068106013` on `7d2fb2f` was the 64-test suite at `64/60/4`). All four CI jobs pass on `7d2fb2f`.
+(`TESTS=65 PASS=61 FAIL=0 SKIP=4` measured on the 65-test suite, run `48467471086`, 3 302 s; the earlier 64-test suite measured `64/60/4`, run `44068106013`).
 
 | Setting | Attempt 6 | **Attempt 8** |
 |---|---|---|
@@ -220,7 +220,7 @@ sufficient. Fix (`7d2fb2f`): `start_loom()` writes zeros to all 64 DMEM words th
 reset, so RTL and GL start from identical defined state — matching the firmware contract (DMEM has no
 reset; software initialises it).
 
-**Final gate level: ✅ measured `64/60/4` (tests/pass/skip) on the 64-test suite — run `44068106013`, 2 739.85 s, no errors; the 65-test expectation is `TESTS=65 PASS=61 FAIL=0 SKIP=4`;**
+**Final gate level: ✅ measured `TESTS=65 PASS=61 FAIL=0 SKIP=4` (tests/pass/skip) on the 65-test suite — run `48467471086`, 3 302 s, no errors** (the earlier 64-test suite measured `64/60/4` in run `44068106013`);
 modules of the 65-test suite host 19 / isa 22 / timing 7+1 skip / cosim 3+3 skips / protocols 9 / usb_ls 2 / eth 1 / usb_ls_rx 2;
 the four skips are exactly the RTL-backdoor-dependent tests (`test_random_cosim.*` ×3 and
 `test_timing.test_queue_backpressure_schedule_exact`). GL is slower than RTL because of the 64 DMEM word
@@ -265,3 +265,31 @@ independent Tiny Tapeout **precheck passes all 10 checks** (KLayout DRC/layer/pi
 * Attempt 3 also settled the estimator question: on the SRAM build the pre-flow estimate was
   **conservative** (748 598 predicted vs 622 401 measured), the opposite of the FF build — the
   estimator over-prices generic memory muxes that the macro replaces.
+
+---
+
+## 2026-12-10 — flow drift caught, and the submitted flow pinned
+
+A verification run on the v2 tip (`b73c27f`) failed in detailed routing with
+`[DRT-0218] Guide is not connected to design` — with **byte-identical RTL and
+config** to the 2026-11-17 build that passed GDS + precheck 10/10. The cause was
+tool drift, not the design: the `ttihp27a` branch of `tt-gds-action` moved from
+**LibreLane 3.1.0.dev4 + tt-support-tools `8f7b5060`** to **LibreLane 3.1.0rc1 +
+tt-support-tools `213aaa91`**. The candidate release's detailed router fails on
+this netlist; the 3.1.0.dev4 flow does not.
+
+**Fix:** pin the known-good inputs in `.github/workflows/gds.yaml` —
+`librelane-version: 3.1.0.dev4` and `tools-ref: 8f7b5060…` for the `gds` step,
+and the matching `tools-ref` for `precheck`. (3.1.0.dev4 is still published on
+PyPI; checked before pinning.)
+
+**Result:** run `48467471086` on `fc12eaf` reproduces green — `gds` ✅,
+`precheck 10/10` ✅, `gl_test` ✅ (`TESTS=65 PASS=61 FAIL=0 SKIP=4`, 3 302 s),
+`viewer` ✅ (Pages deployed).
+
+**Policy:** the submitted repo keeps the pin so its GDS/precheck/GL evidence is
+reproducible. The competition FAQ states that after the deadline winners are
+re-hardened by Tiny Tapeout with the then-current flow ("small non-functional
+fixes, like re-hardening for a newer flow"), so this pin is not a workaround for
+a design defect — it is a reproducible record of the flow the design was signed
+off on.

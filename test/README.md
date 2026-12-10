@@ -52,7 +52,7 @@ make GATES=yes      # gate-level: netlist + IHP cell models + SRAM macro models
 # that netlist INSTEAD of rtl/*.v (plus the PDK io/stdcell/UDP models and the
 # IHP macro behavioural models from flow/sram_model/ with -DGL_TEST -DFUNCTIONAL
 # -DSIM); SRAM_SIM selects the 1024x32 (default) or 512x32 macro wrapper.
-# Expected gl_test result: TESTS=65 PASS=61 FAIL=0 SKIP=4 — the co-sim layer
+# gl_test result (measured on the 65-test suite, run 48467471086): TESTS=65 PASS=61 FAIL=0 SKIP=4 — the co-sim layer
 # (3 tests, needs the RTL-internal backdoor) and the queue back-pressure test
 # (cycle-accurate internal eq_cnt) are skipped in GL via `export GATES`;
 # everything else (host/ISA/timing/protocols/USB-LS/Ethernet) is pin/host-level
@@ -214,7 +214,7 @@ untracked-file dependency.  All protocol tests run at the **shipped clock:
 CLOCK_PERIOD 30 ns / 33.33 MHz** (`CLK_NS=30.0`), against the `CLOCK_HZ =
 33_333_333` firmware sweep.  Both builds initialise DMEM explicitly after reset
 (see "Memory initialisation" above), which is what makes the gate-level run
-X-clean: GL expected `TESTS=65 PASS=61 FAIL=0 SKIP=4` (the four backdoor-only
+X-clean: GL measured `TESTS=65 PASS=61 FAIL=0 SKIP=4` (run `48467471086`, 3 302 s) (the four backdoor-only
 tests skip).
 
 ### USB 1.1 low-speed device TX (stretch) — `test_usb_ls.py`

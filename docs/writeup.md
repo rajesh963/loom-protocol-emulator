@@ -237,10 +237,11 @@ pin is exercised at least once with four threads running concurrently.
 > **Status: COMPLETE, VERIFIED TAPE-OUT.** The final build (attempt 8, `d7bec7a`) **passed GDS and
 > precheck 10/10** in ~2.5 h: **658 414 µm² = 54.5 %** of the 1 208 170 µm² core (35 971 instances), **DRC/antenna
 > clean**, **timing closed at all three corners** with worst setup slack **+1.6006 ns** at the slow
-> corner (28.4 ns path against 30 ns), **8.60 mW** at 33.33 MHz, VDD 1.2 V. **All four CI jobs are green on `7d2fb2f`** (`gds`, `precheck`, `viewer`, `gl_test`); gate level is
-> **`TESTS=65 PASS=61 FAIL=0 SKIP=4`** as the expectation for the 65-test suite (the measured run on `7d2fb2f`, `44068106013`, was the 64-test suite at `64/60/4` in 2 739.85 s; the four skips are RTL-backdoor-dependent tests, and
-> no GL FST is produced). Design and verification are frozen at `7d2fb2f`: **RTL 65/65 on both memory
-> builds, 0 skips, and GL `61/4` (expected; measured `60/4` on the 64-test suite)**. **No silicon measurements exist** — these are
+> corner (28.4 ns path against 30 ns), **8.60 mW** at 33.33 MHz, VDD 1.2 V. **All four CI jobs are green** (`gds`, `precheck`, `viewer`, `gl_test`); the current 65-test suite
+> measures **`TESTS=65 PASS=61 FAIL=0 SKIP=4`** in 3 302 s (run `48467471086`; the earlier 64-test suite
+> measured `64/60/4` in 2 739.85 s, run `44068106013`); the four skips are RTL-backdoor-dependent tests,
+> and no GL FST is produced. Design and verification are frozen at `7d2fb2f`: **RTL 65/65 on both memory
+> builds, 0 skips, and GL `61/4` measured**. **No silicon measurements exist** — these are
 > flow results for the hardened netlist. Canonical log: [`FLOW_STATUS.md`](FLOW_STATUS.md).
 
 ### 7.1 What the flow told us, and why it was worth eight attempts
@@ -394,7 +395,7 @@ This is the first point at which *the artifact we intend to fabricate* has the f
 | **DRC / antenna** | 0 antenna violations, 0 routed DRC, 0 lint errors (52 warnings, 0 inferred latches) |
 | **`gds` action** | **PASSED** (attempt 8, `d7bec7a`, ~2.5 h) |
 | **`precheck`** | **PASSED 10/10** |
-| **`gl_test`** | ✅ measured `64/60/4` (tests/pass/skip; 2 739.85 s, 64-test suite) on `7d2fb2f`, no errors; **65-test expectation `TESTS=65 PASS=61 FAIL=0 SKIP=4`**; skips are the four RTL-backdoor tests. First run was `57/60`; the three failures were **one** root cause — `rtl/loom_mem.v` zeroes DMEM in a simulation-only `initial` that is **not synthesised**, so GL started with undefined DMEM, tests read unwritten words as X through the host bridge, X reached MISO and the cycle monitor's `int()` threw (the PMEM `halt` init was necessary but not sufficient). Fixed by `start_loom()` writing zeros to all 64 DMEM words over the host port — the firmware contract (DMEM has no reset). Evidence: `results.xml` + job log; **no GL FST** (`WAVES=1` not enabled) |
+| **`gl_test`** | ✅ measured `64/60/4` (tests/pass/skip; 2 739.85 s, 64-test suite) on `7d2fb2f`, no errors; **measured `TESTS=65 PASS=61 FAIL=0 SKIP=4` (run `48467471086`, 3 302 s)**; skips are the four RTL-backdoor tests. First run was `57/60`; the three failures were **one** root cause — `rtl/loom_mem.v` zeroes DMEM in a simulation-only `initial` that is **not synthesised**, so GL started with undefined DMEM, tests read unwritten words as X through the host bridge, X reached MISO and the cycle monitor's `int()` threw (the PMEM `halt` init was necessary but not sufficient). Fixed by `start_loom()` writing zeros to all 64 DMEM words over the host port — the firmware contract (DMEM has no reset). Evidence: `results.xml` + job log; **no GL FST** (`WAVES=1` not enabled) |
 | formal (3 proofs + 1 conditional invariant harness) | **PASS at bounds** — `fifo` k=8, `core` k=6, `host` k=6, plus **(v2) conditional bounded scheduler-invariant harness k=16** (`83a9352`, runner aligned `f15933e`): harness bug (duplicate `fv0`) fixed, P5 enqueue due-time invariants exercised on the RTL, but fired-event/head reachability and +1-cycle-late mutation detection are open, so P1–P4 are unexercised — see §9 and [`verification.md`](verification.md) §5.1 |
 | `test` / `docs` CI workflows | **green** |
 

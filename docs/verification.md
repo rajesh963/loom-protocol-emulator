@@ -301,7 +301,7 @@ meta-test.
 > configuration is also **65/65** (≈315 s) — the two I²C gates skipped during bring-up are closed (§9.2),
 > **USB low-speed TX** is RTL-verified (2 tests), and the **USB-LS RX pin path**, the **USB-LS RX
 > firmware** (model-derived pin replay) and **Ethernet frame TX** are likewise RTL-verified (§9.1). **Design is frozen at `7d2fb2f`; verification tip is `b73c27f` (65 tests).**
-> Gate level on that SHA (run `44068106013`): measured **`64/60/4` (tests/pass/skip) in 2 739.85 s** on the 64-test suite, with the **65-test expectation `TESTS=65 PASS=61 FAIL=0 SKIP=4`** (the added test is host-port only), module breakdown of the 65-test suite:
+> Gate level on that SHA (run `44068106013`): measured **`64/60/4` (tests/pass/skip) in 2 739.85 s** on the 64-test suite, with the **measured `TESTS=65 PASS=61 FAIL=0 SKIP=4` (run `48467471086`, 3 302 s)** (the added test is host-port only), module breakdown of the 65-test suite:
 > host 19 / isa 22 / timing 7+1 skip / cosim 3+3 skips / protocols 9 / usb_ls 2 / eth 1 /
 > usb_ls_rx 2; the four skips are exactly the RTL-backdoor-dependent tests. GL is slower than RTL because
 > `start_loom()` now writes all 64 DMEM words through the host port per test. All four CI jobs are green
@@ -424,6 +424,6 @@ What the suite actually exercises, and what it does not:
 | # | Item | Classification |
 |---|---|---|
 | 1 | I2C 400 kHz and I2C target SKIPped (VER-006/007) | ✅ **closed** — both PASS (§9.2); VER-007 was a firmware bug, VER-006 a VIP artifact |
-| 2 | Gate-level protocol suite | ✅ **PASSED** on `7d2fb2f` at the measured `64/60/4` (64-test suite); **65-test expectation `TESTS=65 PASS=61 FAIL=0 SKIP=4`** |
+| 2 | Gate-level protocol suite | ✅ **PASSED** on `7d2fb2f` at the measured `64/60/4` (64-test suite); **measured `TESTS=65 PASS=61 FAIL=0 SKIP=4` (run `48467471086`, 3 302 s)** |
 | 3 | `waitp` observes `P[7:0]` only | documented limitation (closed) |
 | 4 | Capture/record-replay: RTL complete + unit-verified, silicon integration deferred to revision B | stretch, closed as deferred |
