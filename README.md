@@ -46,10 +46,10 @@ write-up will be weighed heavily. Mapped row by row:
 
 | Criterion (FAQ) | How LOOM answers it | Evidence in repo |
 |---|---|---|
-| **Flexibility is the main thing** — reprogrammable for protocols it wasn't designed for | **No protocol hardblocks.** Protocols are *programs loaded over SPI after fabrication*; the ISA exists to express timing (event enqueue, fractional periods, absolute waits, timed sampling, shifts/masks). The same datapath runs **20 programs across 15 protocol families** *(as of `5ed0d87`)* — 8 exercised by RTL tests, the rest golden-model verified with independent decoders | `sw/examples/`, [`docs/examples.md`](docs/examples.md), [`docs/isa.md`](docs/isa.md) |
-| **Which protocols are demonstrated** | UART TX, RX and loopback; SPI controller **modes 0–3** *and* SPI target; I²C controller 100 kHz **and 400 kHz** and I²C target; PS/2 target; 1-Wire master; WS2812; **USB low-speed TX** + **RX pin path** (stretch, RTL-verified); **Ethernet frame TX** at 2.0833 Mbit/s with firmware CRC-32 (**RTL-verified**); and post-freeze firmware — **USB-LS RX decode/ACK**, **JTAG TAP**, **CAN 2.0A TX**, **DMX512 TX**, **MIDI TX**, **NEC-IR TX**, **SWD target**, **HDMI-CEC initiator** (model-verified, with measured ceilings where they hit the IPC wall) — **20 programs covering 15 protocol families** *(as of `5ed0d87`)* | `sw/examples/README.md`, `test/test_protocols.py` (9/9 protocol tests passing) |
+| **Flexibility is the main thing** — reprogrammable for protocols it wasn't designed for | **No protocol hardblocks.** Protocols are *programs loaded over SPI after fabrication*; the ISA exists to express timing (event enqueue, fractional periods, absolute waits, timed sampling, shifts/masks). The same datapath runs **20 programs across 15 protocol families** *(as of `5ed0d87`)* — **9 exercised by RTL tests** (the newest is USB-LS RX decode/ACK at `b73c27f`), the rest golden-model verified with independent decoders | `sw/examples/`, [`docs/examples.md`](docs/examples.md), [`docs/isa.md`](docs/isa.md) |
+| **Which protocols are demonstrated** | UART TX, RX and loopback; SPI controller **modes 0–3** *and* SPI target; I²C controller 100 kHz **and 400 kHz** and I²C target; PS/2 target; 1-Wire master; WS2812; **USB low-speed TX** + **RX decode/ACK** (stretch, **RTL-verified**); **Ethernet frame TX** at 2.0833 Mbit/s with firmware CRC-32 (**RTL-verified**); and post-freeze firmware — **JTAG TAP**, **CAN 2.0A TX**, **DMX512 TX**, **MIDI TX**, **NEC-IR TX**, **SWD target**, **HDMI-CEC initiator** (model-verified, with measured ceilings where they hit the IPC wall) — **20 programs covering 15 protocol families** *(as of `5ed0d87`)* | `sw/examples/README.md`, `test/test_protocols.py` (9/9 protocol tests passing) |
 | **Anything unique the architecture makes possible** | Absolute-timeline multi-protocol scheduling; 1-cycle timed sampling as an in-system analyser primitive; a DMEM wave player (33.3 M patterns/s); capture/record-replay RTL (unit-verified, revision B for silicon); host bridge + Python toolchain making the chip a *protocol workstation* — see [`docs/writeup.md` §8](docs/writeup.md#8-extensibility-after-fabrication) "Beyond the obvious" | `docs/writeup.md` §8, `test/unit_wave` |
-| **How it was designed and verified** | Independent spec-derived golden model + **100/100 random-program differential co-simulation**, cycle-exact on the pin trace *and* full architectural state; **64-test cocotb suite on both memory builds** (host, ISA, timing, co-sim, protocol VIPs); **3 bounded formal proofs** (yosys SMT2 + z3); gate-level run of the hardened netlist; clean-clone reproducibility | [`docs/verification.md`](docs/verification.md) |
+| **How it was designed and verified** | Independent spec-derived golden model + **100/100 random-program differential co-simulation**, cycle-exact on the pin trace *and* full architectural state; **65-test cocotb suite on both memory builds** (host, ISA, timing, co-sim, protocol VIPs); **3 bounded formal proofs** (yosys SMT2 + z3); gate-level run of the hardened netlist; clean-clone reproducibility | [`docs/verification.md`](docs/verification.md) |
 | **Write-up readability, new techniques explained** | A narrative write-up (problem → insight → fractional-timing math → honest results → comparison → AI workflow) plus the **flow-attempt log** that shows exactly how the area and timing problems were found and fixed | [`docs/writeup.md`](docs/writeup.md), [`docs/FLOW_STATUS.md`](docs/FLOW_STATUS.md) |
 
 **Rules compliance.** We use the required Tiny Tapeout flow — `tt-gds-action@ttihp27a` (LibreLane) on
@@ -227,9 +227,9 @@ The end-to-end story — load a program, start a thread, watch a protocol appear
 
 ## Verification
 
-Landed RTL, `make` from `test/` (Icarus Verilog 12 + cocotb): **64 tests, 64 PASS, 0 FAIL, 0 SKIP** —
-both configurations run the matrix in ≈271 s per configuration (FF build and `make SRAM_SIM=1024`), and the
-counts are frozen at revision `7d2fb2f` (also 64/64 from a clean clone) — and the `test` GitHub Actions workflow reproduces that matrix on every push; the golden-model self-test
+Landed RTL, `make` from `test/` (Icarus Verilog 12 + cocotb): **65 tests, 65 PASS, 0 FAIL, 0 SKIP** —
+both configurations run the matrix in ≈315 s per configuration (FF build and `make SRAM_SIM=1024`), and the
+the design is frozen at `7d2fb2f`, the 65-test verification tip is `b73c27f` (also 65/65 from a clean clone) — and the `test` GitHub Actions workflow reproduces that matrix on every push; the golden-model self-test
 (`sw/examples/model_selftest.py`) passes **186/186 checks** over every firmware example, so these
 claims are CI-verifiable. Two independent implementations — hand-written RTL and a
 Python golden model written from the spec — agree on the exact cycle of every pin transition and on
@@ -240,17 +240,17 @@ artifact (illegal clock-stretch injection).
 | Suite | Result | What it proves |
 |---|---|---|
 | host link | **PASS** | all 13 commands, global-CSR read matrix, FIFOs, IRQ/ACK, CS-abort, STATUS |
-| ISA | **22/22 PASS** | every mnemonic; coverage meta-test covers all 64 tests |
+| ISA | **22/22 PASS** | every mnemonic; coverage meta-test covers every mnemonic |
 | timing | **7/7 PASS** | drift-free fractional stream, UART 115200 at the shipped clock, `waitu` jitter-free, `inat` exact-cycle sample, `emite` latency, 4 concurrent periods, queue back-pressure (`max_eq = 4`) |
 | differential co-sim | **PASS** | 100/100 random programs cycle-exact on the full `(pins_out, DIR)` trace **and** architectural state; 12/12 pull/reactive seeds; 6/6 hand-written; 0 artefacts |
 | protocol VIPs | **9/9 PASS** | UART TX, UART back-to-back decoder, UART RX, SPI modes 0–3, SPI target, I2C 100 kHz + 400 kHz + clock stretching, I2C target |
 | USB low-speed TX | **2/2 PASS** | NRZI + sync + DATA0 PID + CRC16 + bit stuffing + EOP, decoded independently |
 | Ethernet frame TX | **1/1 PASS** | 802.3 Manchester, 64-byte minimum frame, firmware CRC-32, cells at exactly 8.000 cycles (2.0833 Mbit/s), 0.00-cycle edge residual — two host-preloaded frames decoded from the RTL pin trace (FCS `0xF57743B9` / `0x696CF29E`) |
-| USB-LS RX decode/ACK (v2 firmware) | **model-verified** | 357-word program, SRAM-1024 build only; SETUP CRC-5 `0x02`, DATA0 `GET_DESCRIPTOR` byte-exact, CRC-16 `0x94DD`, ±0.25 % host drift; ACK symbol-correct but **functional-only at 199.8 bit times** — a measured architectural ceiling ([examples §8.1](docs/examples.md), [results §10](docs/results.md)) |
-| USB-LS RX pin path | **1/1 PASS** | chip high-Z after reset; testbench drives differential D+/D− through the open-drain pad model, RTL `pins_in` decoded by the reference receiver — 0 pad-path mismatches at ±0.25 % drift. Proves the pin path + algorithm, **not** enumeration or a firmware RX path |
+| USB-LS RX decode/ACK (v2 firmware) | **RTL-verified** (1/1 PASS) | 357-word program, SRAM-1024 build only. **Method: model-derived pin replay** — the golden model's cycle-by-cycle differential D+/D− stimulus is recorded and replayed byte-identically into the RTL with the same program/PC; the RTL produces an **identical 32-word DMEM image** and the identical summary `[2,0xC3,0x00,0x01,0x01]`, and the ACK symbol decodes (SYNC + PID `0xD2` + EOP). Model decode evidence: SETUP CRC-5 `0x02`, DATA0 `GET_DESCRIPTOR` byte-exact, CRC-16 `0x94DD`, ±0.25 % host drift. ACK remains **functional-only at 199.8 bit times** — a measured architectural ceiling vs USB LS's 7.5 ([examples §8.1](docs/examples.md), [results §10](docs/results.md)) |
+| USB-LS RX pin path | **1/1 PASS** | chip high-Z after reset; testbench drives differential D+/D− through the open-drain pad model, RTL `pins_in` decoded by the reference receiver — 0 pad-path mismatches at ±0.25 % drift. Proves the pin path + algorithm, **not** enumeration; the RX *firmware* has its own row above |
 | JTAG / CAN / DMX / MIDI / NEC-IR / SWD / CEC (v2 firmware) | **model-verified** (RTL tests pending) | independent decoders: JTAG (TCK mean 959 kHz), CAN (**499.85 kbit/s**), DMX512 (**250.03 kbaud**), MIDI (**31250.6 baud**), NEC-IR (**38.00 kHz**), **SWD target** (SWCLK **694 kHz** ceiling, IDCODE/FAULT/dropped-write), **HDMI-CEC** (**416.7 bit/s**, 52.5 ms frame); RTL tests pending |
 | formal | **3 proofs + 1 conditional invariant harness PASS** | bounded proofs, `yosys write_smt2` + `yosys-smtbmc -s z3`: FIFO/queue k=8, core reset+event k=6, host command ordering k=6, plus **(v2) conditional bounded scheduler-invariant harness k=16** (`formal/h_sched.v`, `83a9352`/`f15933e`): duplicate-`fv0` harness bug fixed, P5 enqueue due-time invariants **exercised**, but fired-event/head covers unreached and a +1-cycle-late mutation undetected ⇒ P1–P4 unexercised, claim conditional ([verification §5.1](docs/verification.md)) |
-| gate-level | **✅ PASSED — `TESTS=64 PASS=60 FAIL=0 SKIP=4`** | run `44068106013` on `7d2fb2f`, 2 739.85 s; skips are the four RTL-backdoor tests. First run was `57/60`: DMEM was zeroed only by an unsynthesised `initial`, so GL read X and it reached MISO; fixed by `start_loom()` zeroing all 64 DMEM words over the host port. Evidence is `results.xml` + log (no GL FST is produced) |
+| gate-level | **✅ PASSED (64-test suite) — `64/60/4` (tests/pass/skip); 65-test expectation `TESTS=65 PASS=61 FAIL=0 SKIP=4`** | run `44068106013` on `7d2fb2f`, 2 739.85 s; skips are the four RTL-backdoor tests. First run was `57/60`: DMEM was zeroed only by an unsynthesised `initial`, so GL read X and it reached MISO; fixed by `start_loom()` zeroing all 64 DMEM words over the host port. Evidence is `results.xml` + log (no GL FST is produced) |
 | **`gds` + `precheck`** | **✅ PASSED 10/10** | attempt 8 (`d7bec7a`), ~2.5 h, DRT 0 violations; **658 414 µm² (54.5 % of core), 35 971 instances, timing closed at all three corners (worst setup +1.6 ns slow), 8.60 mW**, DRC/antenna clean — see [flow status](docs/FLOW_STATUS.md) |
 
 The bring-up caught **sixteen real deviations** worth reading as evidence the methodology works,
@@ -286,9 +286,9 @@ detailed routing converged **28 461 → … → 0** and the full flow finished i
 8.60 mW.** The submitted build is **658 414 µm² (54.5 % of the core, 35 971 instances) at 33.33 MHz**
 with worst setup slack **+1.6 ns** at the slow corner. Gate level was `57/60`, with one root cause
 (DMEM zeroed by an unsynthesised simulation-only `initial`, so GL started undefined and X reached MISO),
-fixed in `7d2fb2f`, and the rerun is green at **`TESTS=64 PASS=60 FAIL=0 SKIP=4`** — all four CI jobs
+fixed in `7d2fb2f`, and the rerun is green at **`64/60/4`** on the then-current 64-test suite (65-test expectation `TESTS=65 PASS=61 FAIL=0 SKIP=4`) — all four CI jobs
 pass on that SHA. **No silicon measurements exist.** Both build
-configurations pass the full **64/64 simulation matrix (0 skips)**, frozen at `7d2fb2f`. Canonical log:
+configurations pass the full **65/65 simulation matrix (0 skips)**, with the design frozen at `7d2fb2f` and the 65-test verification tip at `b73c27f`. Canonical log:
 [`docs/FLOW_STATUS.md`](docs/FLOW_STATUS.md); tables in [`docs/results.md`](docs/results.md).
 
 ## Documentation

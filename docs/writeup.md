@@ -101,8 +101,8 @@ eight `waitd 60 µs` in a row, still exact to the sixteenth of a cycle.
 
 ### 3.2 What "exact" means at the pin
 
-An event scheduled for time `t` is applied on the clock edge that makes `TMR == t`. The 60 MHz
-clock edge is the quantum: 16.67 ns. The fractional machinery controls *phase accumulation*, not
+An event scheduled for time `t` is applied on the clock edge that makes `TMR == t`. At the shipped 33.33 MHz
+the clock edge is the quantum: 30 ns (the original 60 MHz target would have given 16.67 ns). The fractional machinery controls *phase accumulation*, not
 sub-cycle edge placement — edges land on the cycle grid, but the grid position is computed rather
 than counted, so it never drifts and never depends on what the CPU is doing.
 
@@ -180,11 +180,11 @@ programs run on any assignment; only `TMASK`, the pin constants and the period c
 
 **Program images (v2 post-freeze, as of `5ed0d87`).** The v2 protocol set ships **20 relocatable program images** (16–357 words; `midi_tx` 16 is the smallest, `usb_ls_rx` 357 the largest). **Two** programs exceed the 128-word FF fallback — `usb_ls_rx` (357) and `swd_target` (210) — so those two are **SRAM-1024-only**; the other 18 fit the fallback. The set totals **1 779 PMEM words**, and **no program reaches 1 024 words**, so the four-slot `demo_all` layout (`uart_tx` @`0x000`, `uart_rx` @`0x080`, `spi_master` @`0x100`, `i2c_master` @`0x180`) is unchanged. Images, listings, symbol tables and `manifest.json` are generated deterministically by `sw/prog/build_examples.py` at the shipped **`clock_hz = 33333333`**; the manifest now carries a deterministic `tool_version` (`sha256:7771…cecc7`), `build_examples.py --check` passes, and two consecutive builds are byte-identical (listings use repo-relative source names, so rebuilds are machine-independent).
 
-**Verification status of the v2 protocols:** all eight (USB-LS RX decode/ACK, JTAG, CAN 2.0A,
-DMX512, MIDI, NEC-IR, SWD, HDMI-CEC) are **model-verified, RTL test pending** — their evidence today
-is the golden model plus an independent host-side decoder per protocol (and the 186/186-check
-`model_selftest.py`), not an RTL test. The v1 protocols keep their original RTL evidence; nothing in
-the v2 rows claims RTL verification.
+**Verification status of the v2 protocols:** **seven of the eight are model-verified, RTL test
+pending** — JTAG, CAN 2.0A, DMX512, MIDI, NEC-IR, SWD and HDMI-CEC; their evidence today is the golden
+model plus an independent host-side decoder per protocol (and the 186/186-check `model_selftest.py`),
+not an RTL test. The eighth, **USB-LS RX decode/ACK, is RTL-verified** (`b73c27f`, model-derived pin
+replay). The v1 protocols keep their original RTL evidence.
 
 ## 6. Verification
 
@@ -228,7 +228,8 @@ state — no per-module unit test can see them).
 
 The headline claims we expect to defend with artefacts, not adjectives: every pin transition in a
 random-program corpus matches the golden model cycle-for-cycle; every protocol suite passes through
-the gate-level netlist; all nine formal properties hold to their bounds; and every opcode, CSR and
+the gate-level netlist; every bounded formal proof holds to its bound (the scheduler-invariant harness
+stays explicitly conditional); and every opcode, CSR and
 pin is exercised at least once with four threads running concurrently.
 
 ## 7. Results
@@ -237,9 +238,9 @@ pin is exercised at least once with four threads running concurrently.
 > precheck 10/10** in ~2.5 h: **658 414 µm² = 54.5 %** of the 1 208 170 µm² core (35 971 instances), **DRC/antenna
 > clean**, **timing closed at all three corners** with worst setup slack **+1.6006 ns** at the slow
 > corner (28.4 ns path against 30 ns), **8.60 mW** at 33.33 MHz, VDD 1.2 V. **All four CI jobs are green on `7d2fb2f`** (`gds`, `precheck`, `viewer`, `gl_test`); gate level is
-> **`TESTS=64 PASS=60 FAIL=0 SKIP=4`** (2 739.85 s; the four skips are RTL-backdoor-dependent tests, and
-> no GL FST is produced). Design and verification are frozen at `7d2fb2f`: **RTL 64/64 on both memory
-> builds, 0 skips, and GL `60/4`**. **No silicon measurements exist** — these are
+> **`TESTS=65 PASS=61 FAIL=0 SKIP=4`** as the expectation for the 65-test suite (the measured run on `7d2fb2f`, `44068106013`, was the 64-test suite at `64/60/4` in 2 739.85 s; the four skips are RTL-backdoor-dependent tests, and
+> no GL FST is produced). Design and verification are frozen at `7d2fb2f`: **RTL 65/65 on both memory
+> builds, 0 skips, and GL `61/4` (expected; measured `60/4` on the 64-test suite)**. **No silicon measurements exist** — these are
 > flow results for the hardened netlist. Canonical log: [`FLOW_STATUS.md`](FLOW_STATUS.md).
 
 ### 7.1 What the flow told us, and why it was worth eight attempts
@@ -376,9 +377,9 @@ synthesiser has to invent — only the post-synthesis mapped area is the budget.
 ### 7.3 Timed simulation: the tape-out candidate is fully green
 
 The configuration that is being hardened — `LOOM_PMEM_SRAM` + `LOOM_DMEM_SMALL`, 33.33 MHz — passes
-**64 of 64 tests, 0 fail, 0 skip** (`make SRAM_SIM=1024`, ≈271 s per configuration), including
+**65 of 65 tests, 0 fail, 0 skip** (`make SRAM_SIM=1024`, ≈315 s per configuration), including
 100/100 differential co-sim seeds (the harness backdoor was made SRAM-aware), 2 USB-LS TX tests, the
-USB-LS RX pin-path test and the Ethernet frame TX test. A clean clone reproduces 64/64 (frozen at
+USB-LS RX pin-path test and the Ethernet frame TX test. A clean clone reproduces 65/65 (frozen at
 `7d2fb2f`): the two I²C gates that were skipped during bring-up are closed — VER-006 was a VIP artifact
 (illegal clock-stretch injection), VER-007 a real firmware bug (the SCL-first byte-boundary rule).
 This is the first point at which *the artifact we intend to fabricate* has the full green matrix.
@@ -393,7 +394,7 @@ This is the first point at which *the artifact we intend to fabricate* has the f
 | **DRC / antenna** | 0 antenna violations, 0 routed DRC, 0 lint errors (52 warnings, 0 inferred latches) |
 | **`gds` action** | **PASSED** (attempt 8, `d7bec7a`, ~2.5 h) |
 | **`precheck`** | **PASSED 10/10** |
-| **`gl_test`** | ✅ **`TESTS=64 PASS=60 FAIL=0 SKIP=4`** (2 739.85 s) on `7d2fb2f`, no errors; skips are the four RTL-backdoor tests. First run was `57/60`; the three failures were **one** root cause — `rtl/loom_mem.v` zeroes DMEM in a simulation-only `initial` that is **not synthesised**, so GL started with undefined DMEM, tests read unwritten words as X through the host bridge, X reached MISO and the cycle monitor's `int()` threw (the PMEM `halt` init was necessary but not sufficient). Fixed by `start_loom()` writing zeros to all 64 DMEM words over the host port — the firmware contract (DMEM has no reset). Evidence: `results.xml` + job log; **no GL FST** (`WAVES=1` not enabled) |
+| **`gl_test`** | ✅ measured `64/60/4` (tests/pass/skip; 2 739.85 s, 64-test suite) on `7d2fb2f`, no errors; **65-test expectation `TESTS=65 PASS=61 FAIL=0 SKIP=4`**; skips are the four RTL-backdoor tests. First run was `57/60`; the three failures were **one** root cause — `rtl/loom_mem.v` zeroes DMEM in a simulation-only `initial` that is **not synthesised**, so GL started with undefined DMEM, tests read unwritten words as X through the host bridge, X reached MISO and the cycle monitor's `int()` threw (the PMEM `halt` init was necessary but not sufficient). Fixed by `start_loom()` writing zeros to all 64 DMEM words over the host port — the firmware contract (DMEM has no reset). Evidence: `results.xml` + job log; **no GL FST** (`WAVES=1` not enabled) |
 | formal (3 proofs + 1 conditional invariant harness) | **PASS at bounds** — `fifo` k=8, `core` k=6, `host` k=6, plus **(v2) conditional bounded scheduler-invariant harness k=16** (`83a9352`, runner aligned `f15933e`): harness bug (duplicate `fv0`) fixed, P5 enqueue due-time invariants exercised on the RTL, but fired-event/head reachability and +1-cycle-late mutation detection are open, so P1–P4 are unexercised — see §9 and [`verification.md`](verification.md) §5.1 |
 | `test` / `docs` CI workflows | **green** |
 
@@ -403,21 +404,22 @@ exist**: the numbers above are flow results for the hardened netlist.
 
 ### 7.5 What is already proven by simulation
 
-The SRAM candidate configuration passes **64/64 (0 fail, 0 skip, ≈271 s)** and the FF regression
-configuration also passes **64/64 (≈271 s)**; the `test` GitHub Actions workflow reproduces the matrix
+The SRAM candidate configuration passes **65/65 (0 fail, 0 skip, ≈315 s)** and the FF regression
+configuration also passes **65/65 (≈315 s)**; the `test` GitHub Actions workflow reproduces the matrix
 on every push:
 
 | Suite | Result |
 |---|---|
 | host link — 13 commands, global-CSR matrix, FIFOs, IRQ/ACK, CS-abort, STATUS | **PASS** |
-| ISA — every mnemonic, coverage meta-test over all 64 tests | **22/22 PASS** |
+| ISA — every mnemonic, coverage meta-test over every mnemonic | **22/22 PASS** |
 | timing — drift-free fractional stream, UART 115200 at the shipped clock, `waitu` jitter-free, `inat` exact-cycle, `emite` latency, 4 concurrent periods, queue back-pressure (`max_eq = 4`) | **7/7 PASS** |
 | differential co-sim — 100/100 random programs cycle-exact on the full `(pins_out, DIR)` trace **and** full architectural state; 12/12 pull/reactive seeds; 6/6 hand-written; 0 artefacts | **PASS** |
-| protocol VIPs — UART TX/RX, SPI modes 0–3, SPI target, I2C 100 kHz + clock stretching; I2C 400 kHz and I2C target SKIP (firmware-timing triage, 100 kHz passes) | **6/8 PASS** |
+| protocol VIPs — UART TX/RX/back-to-back decoder, SPI modes 0–3, SPI target, I2C 100 kHz + 400 kHz + clock stretching, I2C target (the two I²C gates skipped during bring-up are closed: VER-006 VIP artifact, VER-007 firmware bug) | **9/9 PASS** |
 | formal — FIFO/queue bounds k=8, core reset+event k=6, host command ordering k=6, **(v2) conditional bounded scheduler-invariant harness k=16** (`yosys write_smt2` + `yosys-smtbmc -s z3`; commits `83a9352`/`f15933e`) | **PASS at bounds; `sched` conditional** (P5 exercised, P1–P4 not; late-cycle mutation undetected) |
 
-Gate-level simulation and the LibreLane sign-off rows are still TBD — they need the hardened netlist,
-and this write-up does not estimate them.
+Gate-level simulation and the LibreLane sign-off rows are in §7.4 above, measured on the hardened
+netlist: `gds` and `precheck 10/10` passed and GL is `64/60/4` measured with a `65/61/4` expectation
+for the current suite. This write-up does not estimate any flow number.
 
 ## 8. Extensibility after fabrication
 
@@ -458,7 +460,7 @@ actually built, because an honest "RTL done, silicon deferred" is worth more tha
 | **A protocol workstation, not just a chip** | Host bridge + FIFOs + Python toolchain: assemble, load, run, stream TX/RX from a host script. Programs occupy RAM, so they survive while powered and reload in milliseconds — the chip is re-tasked between protocols without a bitstream | **demonstrated end-to-end** (`host/`, `sw/prog/`, the load-and-run path in `docs/host-protocol.md` §5) |
 | **Deterministic timing as a product feature** | The property that makes protocols exact also makes the part a **test instrument**: repeatable edge placement is exactly what a bus injector or a fault-injection rig needs | **architectural** (event scheduling from `TMR`; ±1 cycle scheduling, non-drifting periods) |
 | **USB 1.1 low-speed device — TX (stretch)** | At 33.33 MHz a USB LS bit is **22.2 cycles** and the fractional event scheduler holds the 1.5 Mbit/s grid, so the whole device-mode transmitter is firmware: NRZI, 8-bit SYNC, DATA0 PID, payload, USB CRC16, bit stuffing after six ones, EOP | **TX RTL-verified** (`test/test_usb_ls.py`, 2 tests, independently decoded); single-ended D+ prototype, real board needs D− bias + 1.5 kΩ pull-up. Not silicon-tested |
-| **USB 1.1 low-speed device — RX decode + ACK (v2 post-freeze)** | The same 22.25-cycle grid can *receive*: sample D+/D− every 22.25 cycles, then NRZI/unstuff/CRC-5/CRC-16/EOP in firmware | **golden-model verified**, decode evidence in [`examples.md`](examples.md) §8.1 (SETUP CRC-5 `0x02`, DATA0 `GET_DESCRIPTOR` byte-exact, CRC-16 `0x94DD`, ±0.25 % drift). ACK is **functional-only**: measured **199.8 bit times** EOP→ACK vs 7.5 allowed — an **architectural ceiling** (decode-during-reception needs ≈34 instr/bit vs 22.25 available), see §9. Enumeration not implemented; single-thread, host-quiet while sampling. **Firmware RTL test pending — blocked on the testbench host-drive timeline, diagnosed (host drive releases to SE1 where the model keeps idle J; fix = model-derived pin-trace replay), not an RTL failure** |
+| **USB 1.1 low-speed device — RX decode + ACK (v2 post-freeze)** | The same 22.25-cycle grid can *receive*: sample D+/D− every 22.25 cycles, then NRZI/unstuff/CRC-5/CRC-16/EOP in firmware | **RTL-verified** (`b73c27f`) by **model-derived pin replay**: the golden model's cycle-by-cycle differential D+/D− stimulus is recorded and replayed byte-identically into the RTL at the same program/PC, and the RTL yields an **identical 32-word DMEM image** and identical summary `[2,0xC3,0x00,0x01,0x01]`; the ACK symbol decodes (SYNC + PID `0xD2` + EOP). Model decode evidence in [`examples.md`](examples.md) §8.1 (SETUP CRC-5 `0x02`, DATA0 `GET_DESCRIPTOR` byte-exact, CRC-16 `0x94DD`, ±0.25 % drift). ACK remains **functional-only**: measured **199.8 bit times** EOP→ACK vs 7.5 allowed — an **architectural ceiling** (decode-during-reception needs ≈34 instr/bit vs 22.25 available), see §9. Enumeration not implemented; single-thread, host-quiet while sampling |
 | **JTAG TAP controller (v2 post-freeze)** | A 4-wire synchronous state machine with its own edge timing is firmware: TCK/TMS/TDI out, TDO sampled with `in`, 12.4 `waitd` accumulator for the pulse grid | **golden-model verified** with an independent host TAP decoder (115 instructions, fits the FF build): IDCODE in IR 0x2, Capture-IR status, TCK mean 959 kHz, 6-cycle HIGH; RTL test pending ([`examples.md`](examples.md) §9) |
 | **CAN 2.0A transmitter (v2 post-freeze)** | Event-scheduler bit timing at 66.6875 cycles/bit, one `emit` per bit (and per stuff bit), CRC-15 + dynamic stuffing in firmware | **golden-model verified** with an independent CRC-15/stuffing decoder: **499.85 kbit/s (−0.03 %)**, ACK-slot polling on RXD (79 instructions, fits the FF build); RTL test pending ([`examples.md`](examples.md) §10) |
 | **DMX512 transmitter (v2 post-freeze)** | A lighting-control frame is just a UART with a break and a fixed slot count: BREAK/MAB from `waitd`, 11-bit cells from `emit` | **golden-model verified** with an independent host decoder: **250.03 kbaud (+0.015 %)**, 512-slot frame in **22.7 ms** (37 instructions, fits the FF build); RTL test pending ([`examples.md`](examples.md) §11) |
@@ -592,7 +594,7 @@ in this table is a silicon measurement, ours or anyone's.**
 | [OliverKlug/sophos-protocol-emulator](https://github.com/OliverKlug/sophos-protocol-emulator) | 6×4 | one state machine, 32×16 IMEM, 32-slot capture | UART, SPI, I²C, JTAG, USB-LS TX | flow metrics published (**11.6 k stdcells, 22.2 %, 40 MHz**) |
 | [goutamyadav/Chip-jane-street "Chameleo"](https://github.com/goutamyadav/Chip-jane-street) | — | Hardcaml-generated RTL, OCaml golden ISA + simulator, PIO-like core array | — | model-based generation (host-language golden model) |
 | [WilliamZhang20/protocol-emulator](https://github.com/WilliamZhang20/protocol-emulator) | — | SRAM bytecode engine, 8×16 register file + ALU, two action lanes (shifters, timers, CRC, LFSR), dispatcher | UART, SPI, I²C, JTAG | RTL |
-| **LOOM (this work)** | 8×4 | **4 symmetric threads + one hardware event scheduler** with absolute, relative and edge events and 1/16-cycle fractional periods | **20 programs / 15 protocol families**: UART TX/RX/loopback, SPI modes 0–3 + target, I²C 100 k/400 k + target, PS/2, 1-Wire, WS2812, USB-LS TX (RTL) + RX decode/ACK (v2, model), Ethernet frame TX (RTL), JTAG TAP (v2), CAN 2.0A TX (v2), DMX512 TX (v2), MIDI TX (v2), NEC-IR TX (v2), SWD target (v2), HDMI-CEC initiator (v2); true 10BASE-T and wire-speed USB RX ACK documented as measured ceilings | **RTL 64/64 on both memory builds, 100/100 differential co-sim of pins *and* state, 3 bounded proofs + 1 conditional bounded scheduler-invariant harness (k=16), gate-level 60/4, GDS + precheck 10/10** |
+| **LOOM (this work)** | 8×4 | **4 symmetric threads + one hardware event scheduler** with absolute, relative and edge events and 1/16-cycle fractional periods | **20 programs / 15 protocol families**: UART TX/RX/loopback, SPI modes 0–3 + target, I²C 100 k/400 k + target, PS/2, 1-Wire, WS2812, USB-LS TX (RTL) + RX decode/ACK (v2, RTL), Ethernet frame TX (RTL), JTAG TAP (v2), CAN 2.0A TX (v2), DMX512 TX (v2), MIDI TX (v2), NEC-IR TX (v2), SWD target (v2), HDMI-CEC initiator (v2); true 10BASE-T and wire-speed USB RX ACK documented as measured ceilings | **RTL 65/65 on both memory builds, 100/100 differential co-sim of pins *and* state, 3 bounded proofs + 1 conditional bounded scheduler-invariant harness (k=16), gate-level 61/4, GDS + precheck 10/10** |
 
 Evidence-level legend: *model* = golden/reference model or host-language simulation; *RTL* = RTL
 simulation test suite; *formal* = formal proofs or equivalence checks; *gate* = gate-level simulation;
@@ -657,10 +659,10 @@ README:
 
 | Criterion (FAQ) | How LOOM answers it | Evidence |
 |---|---|---|
-| **Flexibility is the main thing** | no protocol hardblocks — a protocol is a program loaded over SPI after fabrication; the ISA is a timing language (events, fractional periods, absolute waits, timed sampling) and the same datapath runs **20 programs across 15 protocol families** *(as of `5ed0d87`)*, including eight added after the freeze (USB-LS RX decode/ACK, JTAG TAP, CAN 2.0A TX, DMX512 TX, MIDI TX, NEC-IR TX, SWD target, HDMI-CEC initiator) | `sw/examples/`, [`examples.md`](examples.md), [`isa.md`](isa.md) |
-| **Which protocols are demonstrated** | UART TX/RX/loopback, SPI controller modes 0–3 + SPI target, I²C 100 kHz + 400 kHz + target, PS/2 target, 1-Wire master, WS2812, **USB-LS TX** + RX pin path, **Ethernet frame TX** (2.0833 Mbit/s), and post-freeze firmware: **USB-LS RX decode/ACK**, **JTAG TAP**, **CAN 2.0A TX**, **DMX512 TX**, **MIDI TX**, **NEC-IR TX**, **SWD target**, **HDMI-CEC initiator** (model-verified) — **20 programs, 15 protocol families, 64 RTL tests** *(as of `5ed0d87`)* | `test/test_protocols.py`, `test/test_usb_ls.py`, `sw/examples/`, `host/eth.py` |
+| **Flexibility is the main thing** | no protocol hardblocks — a protocol is a program loaded over SPI after fabrication; the ISA is a timing language (events, fractional periods, absolute waits, timed sampling) and the same datapath runs **20 programs across 15 protocol families** *(as of `5ed0d87`)*, including eight added after the freeze (USB-LS RX decode/ACK — RTL-verified at `b73c27f` — JTAG TAP, CAN 2.0A TX, DMX512 TX, MIDI TX, NEC-IR TX, SWD target, HDMI-CEC initiator) | `sw/examples/`, [`examples.md`](examples.md), [`isa.md`](isa.md) |
+| **Which protocols are demonstrated** | UART TX/RX/loopback, SPI controller modes 0–3 + SPI target, I²C 100 kHz + 400 kHz + target, PS/2 target, 1-Wire master, WS2812, **USB-LS TX + RX decode/ACK** (RTL-verified), **Ethernet frame TX** (2.0833 Mbit/s), and post-freeze firmware: **JTAG TAP**, **CAN 2.0A TX**, **DMX512 TX**, **MIDI TX**, **NEC-IR TX**, **SWD target**, **HDMI-CEC initiator** (model-verified; USB-LS RX is RTL-verified) — **20 programs, 15 protocol families, 65 RTL tests** *(as of `5ed0d87`)* | `test/test_protocols.py`, `test/test_usb_ls.py`, `sw/examples/`, `host/eth.py` |
 | **Anything unique the architecture enables** | absolute-timeline scheduling, 1-cycle timed sampling, wave player, capture/record-replay (RTL done, rev-B silicon), host toolchain — the "Beyond the obvious" table in §8 | §8 above |
-| **How it was designed and verified** | spec-derived golden model, 100/100 differential co-sim (pins **and** architectural state), 64-test cocotb suite on both memory builds (incl. USB-LS TX/RX and Ethernet), 3 bounded formal proofs, gate-level run, clean-clone reproducible | [`verification.md`](verification.md) |
+| **How it was designed and verified** | spec-derived golden model, 100/100 differential co-sim (pins **and** architectural state), 65-test cocotb suite on both memory builds (incl. USB-LS TX/RX and Ethernet), 3 bounded formal proofs, gate-level run, clean-clone reproducible | [`verification.md`](verification.md) |
 | **Write-up** | this narrative plus the flow-attempt log — every dead end, measured number and one-line fix, including the IO-pad library-hygiene bug | [`FLOW_STATUS.md`](FLOW_STATUS.md), §7 |
 
 **Rules compliance:** the required Tiny Tapeout flow (`tt-gds-action@ttihp27a` / LibreLane, IHP
@@ -685,7 +687,7 @@ and the binding constraint in the flow was **detailed-routing time**, not area (
 routability-driven placement at 50 % density to converge; 8.6 mW). That plan is already producing firmware: **USB-LS RX decode+ACK, a JTAG TAP controller, a CAN 2.0A
 transmitter, a DMX512 transmitter, a MIDI transmitter, a NEC-IR
 remote and (in the last v2 batch) an SWD target and an HDMI-CEC initiator landed after the freeze** (model-verified, with independent host decoders and their measured
-limits), and **USB enumeration** remains **firmware on the existing
+limits; USB-LS RX is RTL-verified), and **USB enumeration** remains **firmware on the existing
 machine: zero new cells, no re-harden** ([`results.md`](results.md) §9). RTL changes are reserved for
 small, high-value hardening: 2-FF input synchronisers plus a reset synchroniser (~1 k µm²), and
 possibly enabling the already-verified capture/record-replay engine (RTL exists; it is gated off

@@ -23,12 +23,12 @@ Deadline: **2027-01-18**. Shuttle: March 2027, IHP CMOS5L, 8×4 tiles.
 | 4 | RTL lint clean (`iverilog -g2012 -I rtl -o /dev/null rtl/*.v`) | CI / local | lead | TBD |
 | 5 | `gds` GitHub Action green (LibreLane, `tt-gds-action@ttihp27a`, `ihp-sg13cmos5l`) | Actions run | lead | **done** — attempt 8 (`d7bec7a`), GDS built in ~2.5 h, DRT 0 violations; 658 414 µm² (54.5 %), timing closed, 8.60 mW |
 | 6 | `precheck` green | Actions run | lead | **done** — **10/10 checks passed** on `d7bec7a` |
-| 7 | `gl_test` green (gate-level protocol suite) | Actions run `44068106013` + artifact `gatelevel_test_results` (`results.xml`; no FST — CI GL runs without `WAVES=1`) | verify | **done** — **`TESTS=64 PASS=60 FAIL=0 SKIP=4`** on `7d2fb2f`, 2 739.85 s; skips are the four RTL-backdoor tests |
+| 7 | `gl_test` green (gate-level protocol suite) | Actions run `44068106013` + artifact `gatelevel_test_results` (`results.xml`; no FST — CI GL runs without `WAVES=1`) | verify | **done** — measured `64/60/4` on `7d2fb2f` (64-test suite), 2 739.85 s; **65-test expectation `TESTS=65 PASS=61 FAIL=0 SKIP=4`**; skips are the four RTL-backdoor tests |
 | 8 | Both build variants buildable (FF fallback and SRAM flagship) | CI matrix | lead | TBD |
 | 9 | No `TODO`/`FIXME` left in delivered RTL or firmware | `grep -rn TODO rtl/ sw/` | all | TBD |
-| 9b | `test` workflow reproduces the full cocotb matrix on GitHub (64 PASS / 0 SKIP on both build configurations) | Actions run | verify | **done** (green; re-check on the final SHA) |
+| 9b | `test` workflow reproduces the full cocotb matrix on GitHub (65 PASS / 0 SKIP on both build configurations) | Actions run | verify | **done** (green; re-check on the final SHA) |
 | 9c | `docs` workflow green (datasheet builds from `docs/info.md`) | Actions run | docs | **done** (green) |
-| 9d | A LibreLane attempt reaches **all** of GDS + precheck + gl_test on one commit | Actions run, logged in [`FLOW_STATUS.md`](FLOW_STATUS.md) | lead | **done** — `7d2fb2f`: `gds` ✅, `precheck` ✅, `viewer` ✅, `gl_test` ✅ (`TESTS=64 PASS=60 FAIL=0 SKIP=4`) |
+| 9d | A LibreLane attempt reaches **all** of GDS + precheck + gl_test on one commit | Actions run, logged in [`FLOW_STATUS.md`](FLOW_STATUS.md) | lead | **done** — `7d2fb2f`: `gds` ✅, `precheck` ✅, `viewer` ✅, `gl_test` ✅ (measured `64/60/4`; 65-test expectation `TESTS=65 PASS=61 FAIL=0 SKIP=4`) |
 | 9e | [`FLOW_STATUS.md`](FLOW_STATUS.md) updated with the latest attempt (numbers from the CI log, no estimates) | log | docs + lead | in progress |
 | 9h | On the fix commit `7d2fb2f`: **`gds` ✅, `precheck` ✅, `viewer` ✅, `gl_test` ✅, `test` ✅, `docs` ✅** | Actions run `44068106013` | lead | **done** |
 | 9i | Final freeze: design + verification at `7d2fb2f`; submission tree = git tag `submission-1`; one full-pipeline run dispatched on that tree | git tag + Actions | lead | in progress |
@@ -136,7 +136,7 @@ echo "REMEMBER: docs/results.md filled with the final git revision and CI number
 5. Record in `results.md` which build was submitted, **the clock it was measured-green at** (60 MHz
    failed timing: WNS −4.125 ns / 20.8 ns path; attempt 5 targets 33.33 MHz) and the exact git SHA.
    The submitted candidate is the **SRAM 1024×32 + 32-word DMEM build** (the only one that fits 8×4
-   and whose exact RTL passes the full 64/64 matrix); the FF build is a *simulation/regression* configuration only (it
+   and whose exact RTL passes the full 65/65 matrix); the FF build is a *simulation/regression* configuration only (it
    measured 1.15 M µm² and cannot fit), and `tools/select_build.sh sram512` is the documented area
    reserve (−60 k µm², 512-word firmware limit).
 6. Paste [`SUBMISSION_TEXT.md`](SUBMISSION_TEXT.md) (one-liner, protocol matrix, novelty, verification,

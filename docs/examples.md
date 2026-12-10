@@ -541,12 +541,15 @@ protocol logic is real firmware; the *bit* timing is the scheduler's.
 | pins | **single-ended prototype**: D+ on `P[0] = uio[0]`, push-pull, NRZI; the chip drives/monitors only the D+ half |
 | external parts | a real board needs a USB connector/Pmod with **D− biased to the LS idle level and a 1.5 kΩ pull-up**; the FAQ allows external parts |
 
-**Status: TX RTL-verified; RX decode + ACK golden-model verified; RX pin path RTL-verified; enumeration
-not implemented.** (The RX firmware and its ceiling analysis are **v2 post-freeze additions** — the
+**Status: TX RTL-verified; RX decode + ACK RTL-verified (model-derived pin replay); RX pin path
+RTL-verified; enumeration not implemented.** (The RX firmware and its ceiling analysis are **v2 post-freeze additions** — the
 hardened design and its claims are unchanged.)
 
 `test/test_usb_ls.py` decodes the transmitted packet with an independent model on both memory builds
-(2/2 PASS) and checks SYNC, PID, payload, CRC16, stuffing and EOP. `host/usb_ls_rx.py` is a validated
+(2/2 PASS) and checks SYNC, PID, payload, CRC16, stuffing and EOP. A second test in `test/test_usb_ls_rx.py`, `test_usb_ls_rx_model_replay`, is the RX *firmware* RTL test: it runs
+the golden model with `usb_ls_rx.asm` plus its host transmitter, records the exact cycle-by-cycle
+differential D+/D− stimulus, replays it byte-identically into the RTL at the same program/PC, and
+requires an identical 32-word DMEM image and an identical summary. `host/usb_ls_rx.py` is a validated
 **differential host transmitter + device decoder**: DPLL clock recovery seeded from the KJKJKJKK SYNC
 pattern, NRZI decode, bit unstuffing, PID+complement, CRC-5 and CRC-16, EOP framing; a synthetic SETUP
 + DATA0 `GET_DESCRIPTOR` decodes correctly across **±0.25 % host clock drift** (22.186–22.314
@@ -594,12 +597,16 @@ slot, so more threads do not help). Even an idealised 8-instruction sampler give
 revision-B option (not built) is a small hardware LS RX FSM (edge detect + DPLL + NRZI/stuffing/CRC-16
 + EOP + byte FIFO/interrupt to firmware).
 
-**model-verified; firmware RTL test pending — blocked on the testbench's host-drive timeline, not on
-an RTL failure** (diagnosed: the host drive releases the line to SE1 where the golden model keeps
-legal idle J, so the firmware sampler correctly captured SE1 and published a garbage summary; the
-fix is a model-derived pin-trace replay of the golden model's exact cycle-by-cycle differential
-waveform). The separate `test/test_usb_ls_rx.py` pin-path check passes — this row is about the RX
-*firmware* RTL test.
+**RTL-verified at `b73c27f` by model-derived pin replay.** `test_usb_ls_rx_model_replay` runs the
+golden model with `usb_ls_rx.asm` and its host transmitter, records the model's exact cycle-by-cycle
+differential D+/D− stimulus, and replays it byte-identically into the RTL with the same program and
+PC. The RTL produces an **identical 32-word DMEM image** and the identical published summary
+`[2,0xC3,0x00,0x01,0x01]`, and the ACK symbol decodes (PID `0xD2`, EOP ok). Two harness details were
+the earlier blocker, not an RTL defect: legal idle J must be driven **before** `RUN` (the testbench
+pulls idle at SE1, which the firmware's D+ poll mistakes for a SYNC edge), and the host drive must be
+released while the model device drives (turnaround). No RTL change was needed. **The ACK latency
+remains functional-only** (≈4 445 cycles = 199.8 bit times); the USB 7.5-bit ACK window is not
+claimed.
 
 **Constraints and boundaries, stated plainly:** RX is **single-thread and host-quiet** while a packet
 is sampled (zero issue slack — one stolen cycle shifts the grid by a cycle, tolerated once by the
@@ -817,7 +824,7 @@ for the one-table summary.
 | `i2c_target`, `ps2_device` | 1 each | SCL/SDA, PS2_CLK/DAT | bus rate | `emite` pattern match | planned |
 | `ps2_host`, `onewire`, `ws2812`, `wave_player` | 1 each | see §4–§7 | see §4–§7 | `waitp`/`in`, chained `waitd`, `emitd`, CSRs | sketch here, assembles |
 | `usb_ls_tx` | 1 | D+ (single-ended) | 1.5 Mbit/s | `setp` + NRZI/stuffing/CRC16 firmware | **TX RTL-verified** (`test/test_usb_ls.py`, 2 tests) |
-| `usb_ls_rx` **(v2)** | 1 | D+ / D− (differential) | 1.4981–1.4982 Mbit/s | 22.25-cycle grid sampler + NRZI/unstuff/CRC-5/16/EOP firmware | **model-verified decode + ACK** (357 words → SRAM-1024 only; DMEM 32/32); ACK is functional-only at **199.8 bit times** — see §8.1 ceiling |
+| `usb_ls_rx` **(v2)** | 1 | D+ / D− (differential) | 1.4981–1.4982 Mbit/s | 22.25-cycle grid sampler + NRZI/unstuff/CRC-5/16/EOP firmware | **RTL-verified decode + ACK** via model-derived pin replay (identical DMEM image and summary, ACK symbol decodes; 357 words → SRAM-1024 only; DMEM 32/32); ACK is functional-only at **199.8 bit times** — see §8.1 ceiling |
 | `jtag_tap` **(v2)** | 1 | TCK/TMS/TDI out, TDO in | TCK 31–39 cyc (mean 959 kHz) | chained `waitd` pulses + `in` on TDO | **model-verified** with independent host TAP decoder (115 instructions, fits FF build) |
 | `can_tx` **(v2)** | 1 | TXD `uo[2]`, RXD `ui[3]` | **499.85 kbit/s** (−0.03 %) | `setp 0x042B` (66.6875 cyc/bit) + `emit` per bit; CRC-15/stuffing in firmware | **model-verified** with independent CRC/stuffing decoder (79 instructions, fits FF build) |
 | `dmx_tx` **(v2)** | 1 | DMX `uo[2]` (8N2, needs RS-485) | **250.03 kbaud** (+0.015 %) | `setp 0x0855` (133.3125 cyc/bit) + `emit`/bit; BREAK/MAB via `waitd` | **model-verified** with independent host decoder (37 instructions, fits FF build); full 512-slot frame in 22.7 ms |

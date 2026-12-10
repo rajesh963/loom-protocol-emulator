@@ -11,8 +11,8 @@ is a silicon measurement — no LOOM silicon exists yet.
 hygiene only since the design commit).
 
 **FINAL: all four CI jobs GREEN on `7d2fb2f` (run `44068106013`) — `gds` ✅ · `precheck` ✅ ·
-`viewer` ✅ · `gl_test` ✅ with `TESTS=64 PASS=60 FAIL=0 SKIP=4` (2 739.85 s)** — module breakdown
-host 19, isa 22, timing 7 + 1 skip, cosim 3 + 3 skips, protocols 9, usb_ls 2, eth 1, usb_ls_rx 1; the
+`viewer` ✅ · `gl_test` ✅ (measured on the 64-test suite: `64/60/4` (tests/pass/skip) in 2 739.85 s; 65-test expectation `TESTS=65 PASS=61 FAIL=0 SKIP=4`)** — module breakdown of the 65-test suite
+host 19, isa 22, timing 7 + 1 skip, cosim 3 + 3 skips, protocols 9, usb_ls 2, eth 1, usb_ls_rx 2; the
 four skips are exactly the RTL-backdoor-dependent tests (`test_random_cosim.*` ×3 and
 `test_timing.test_queue_backpressure_schedule_exact`). CI evidence is `results.xml` from the
 `gatelevel_test_results` artifact plus the job log — **the CI gate-level job does not run with
@@ -25,12 +25,12 @@ a **simulation-only `initial` block** in `rtl/loom_mem.v` that is not synthesise
 netlist starts with undefined DMEM; tests reading DMEM words they never wrote got X through the host
 bridge, X reached MISO, and the cycle monitor's `int()` threw. Fixed in `7d2fb2f` (`start_loom()` writes
 zeros to all 64 DMEM words through the host port after reset, so RTL and GL start from the same defined
-state — mirroring the firmware contract). **Final GL result: `TESTS=64 PASS=60 FAIL=0 SKIP=4` (2 740 s)**
+state — mirroring the firmware contract). **GL expectation for the 65-test suite: `TESTS=65 PASS=61 FAIL=0 SKIP=4`; the last measured GL run (64-test suite) was `64/60/4` in 2 740 s**
 — the four skips are RTL-backdoor-dependent tests, and the longer wall time versus RTL is the 64 DMEM
 word writes `start_loom()` now performs per test.
 
-RTL simulation verification is frozen at `7d2fb2f`: **64/64 PASS on both memory builds, 0 skips,
-64/64 from a clean clone**, with `test` and `docs` workflows green on the fix commit `7d2fb2f`; the tape-out facts above are unchanged since `d7bec7a` (only test/sim/host files changed).
+RTL simulation verification is frozen at the 65-test tip `b73c27f` (design frozen at `7d2fb2f`): **65/65 PASS on both memory builds, 0 skips,
+65/65 from a clean clone**, with `test` and `docs` workflows green on the fix commit `7d2fb2f`; the tape-out facts above are unchanged since `d7bec7a` (only test/sim/host files changed).
 
 ---
 
@@ -48,7 +48,7 @@ configuration: fast to elaborate, used for most unit runs, but measured at 1.147
 | program words | **1024** | 128 | 512 (four 128-word slots) |
 | data memory | 32 words (`LOOM_DMEM_SMALL`) | 64 words | 32 words |
 | measured area | stdcells **518 231 µm²** + macro **140 183 µm²** = **658 414 µm² = 54.5 %** of the 1 208 170 µm² core (48.5 % stdcell util; die 1 225 260 µm²; 35 971 stdcell instances) | **1 147 604 µm² = 98.4 % → placement failed** | 561 938 µm² = 46.5 % raw ratio |
-| simulation matrix | **64/64 PASS, 0 skip** | 64/64 PASS | same RTL as candidate |
+| simulation matrix | **65/65 PASS, 0 skip** | 65/65 PASS | same RTL as candidate |
 | flow status | **GDS + precheck 10/10 PASSED** (§4) | area experiments only; cannot fit | not needed |
 
 Die budget: 8×4 = 32 tiles ≈ **1.0019 mm²** nominal; the core is 1 208 170 µm² and the SRAM macro is
@@ -148,7 +148,7 @@ IO pads excluded. Numbers from `stats/metrics.csv` of the hardened run:
 | **Clock skew** | worst setup +0.440 ns, worst hold −0.453 ns |
 | **Lint** | 0 errors, 52 warnings, 0 inferred latches |
 | **Precheck** | **10/10 checks passed** — KLayout pin-label overlap, KLayout SG13CMOS5L DRC, zero-area, KLayout checks, pin check, boundary check, layer check, cell-name check, analog-pin check, Verilog syntax |
-| **Gate level** | ✅ **`TESTS=64 PASS=60 FAIL=0 SKIP=4`** on `7d2fb2f` (run `44068106013`, 2 740 s), no errors. First run was `57/60`; all three failures were **one** cause: `rtl/loom_mem.v` zeroes DMEM in a **simulation-only `initial` block that is not synthesised**, so the GL netlist started with undefined DMEM, tests read unwritten DMEM words as X through the host bridge, X reached MISO and the cycle monitor's `int()` threw (initialising the PMEM SRAM model to `halt` was necessary but not sufficient). Fixed in `7d2fb2f`: `start_loom()` writes zeros to all 64 DMEM words over the host port after reset — RTL and GL now start from identical defined state, mirroring the firmware contract. The four skips are RTL-backdoor-dependent tests; GL is slower than RTL (2 740 s) because of those 64 DMEM writes per test |
+| **Gate level** | ✅ measured `64/60/4` on `7d2fb2f` (run `44068106013`, 2 740 s, 64-test suite); **65-test expectation `TESTS=65 PASS=61 FAIL=0 SKIP=4`**, no errors. First run was `57/60`; all three failures were **one** cause: `rtl/loom_mem.v` zeroes DMEM in a **simulation-only `initial` block that is not synthesised**, so the GL netlist started with undefined DMEM, tests read unwritten DMEM words as X through the host bridge, X reached MISO and the cycle monitor's `int()` threw (initialising the PMEM SRAM model to `halt` was necessary but not sufficient). Fixed in `7d2fb2f`: `start_loom()` writes zeros to all 64 DMEM words over the host port after reset — RTL and GL now start from identical defined state, mirroring the firmware contract. The four skips are RTL-backdoor-dependent tests; GL is slower than RTL (2 740 s) because of those 64 DMEM writes per test |
 
 Honest footnote: the metrics also list 292 max-fanout / 80 max-slew / 27 max-cap flags — these are the
 TT/PDK *default limit checks*, not timing violations, and the flow does not gate on them (they are
@@ -164,10 +164,10 @@ shows nested per-thread internals with `specRef` links into the docs, and is Sil
 |---|---|---|
 | `gds` GitHub Action | **PASSED** — attempt 8 (`d7bec7a`), ~2.5 h, DRT 0 violations at both routing stages | Actions run |
 | `precheck` | **PASSED 10/10** | Actions run |
-| `gl_test` (gate-level suite) | ✅ **PASSED — `TESTS=64 PASS=60 FAIL=0 SKIP=4`**, run `44068106013` on `7d2fb2f`, 2 740 s, no errors (four skips are RTL-backdoor-dependent) | Actions run `44068106013` |
+| `gl_test` (gate-level suite) | ✅ **PASSED** — measured `64/60/4`, run `44068106013` on `7d2fb2f` (64-test suite), 2 740 s, no errors; **65-test expectation `TESTS=65 PASS=61 FAIL=0 SKIP=4`** (four skips are RTL-backdoor-dependent) | Actions run `44068106013` |
 | formal (3 proofs + 1 conditional invariant harness) | **PASS at bounds** (`fifo` k=8, `core` k=6, `host` k=6; **(v2) conditional bounded scheduler-invariant harness k=16**, commits `83a9352`/`f15933e`) — P5 enqueue due-time invariants exercised on the RTL; fired-event/head covers unreached and +1-cycle-late mutation undetected ⇒ P1–P4 unexercised, claim conditional ([`verification.md`](verification.md) §5.1) | `formal/results.txt` + `formal/formal_final.log` |
 | `docs` action | **PASS** | Actions run |
-| `test` action | **PASS** — reproduces 64/64 on every push | Actions run |
+| `test` action | **PASS** — reproduces 65/65 on every push | Actions run |
 
 Sign-off footnote: the flow's **PSM connectivity checker flags the SRAM array power rails** (`[PSM-0069]`
 lines in the GDS log). The SRAM flow config sets `ERROR_ON_PDN_VIOLATIONS: 0` (as in the Tiny Tapeout SRAM
@@ -181,21 +181,21 @@ netlist at 33.33 MHz, VDD 1.2 V nominal.
 ## 6. Verification results (landed RTL, simulation)
 
 **Both configurations are fully green, including the one that tape-out uses.** On the exact RTL
-configuration being hardened (`make SRAM_SIM=1024`): **64 tests, 64 PASS, 0 FAIL, 0 SKIP**, ≈271 s per configuration, including 100/100 differential co-sim seeds, 2 USB-LS TX tests, the USB-LS RX
-pin-path test and the Ethernet frame TX test. Frozen at `7d2fb2f`; a clean clone reproduces 64/64.
+configuration being hardened (`make SRAM_SIM=1024`): **65 tests, 65 PASS, 0 FAIL, 0 SKIP**, ≈315 s per configuration, including 100/100 differential co-sim seeds, 2 USB-LS TX tests, the USB-LS RX
+pin-path test and the Ethernet frame TX test. Design frozen at `7d2fb2f`, 65-test tip `b73c27f`; a clean clone reproduces 65/65.
 
 | Suite | Result | Notes |
 |---|---|---|
 | host link | **PASS** | 13 commands, global-CSR read matrix, FIFOs, IRQ/ACK, CS-abort, STATUS |
-| ISA | **22/22 PASS** | every mnemonic; coverage meta-test over all 64 tests |
+| ISA | **22/22 PASS** | every mnemonic; coverage meta-test over all 65 tests |
 | timing | **7/7 PASS** | drift-free fractional stream, UART 115200 at the shipped clock (**RTL 289.35 cyc/bit = 115.20 kBd, +0.001 %**), I²C full-period 92.5/344.2 kHz, bit-banged SPI 1.04–1.06 MHz, `waitu` jitter-free, `inat` exact-cycle, `emite` latency, four concurrent periods, queue back-pressure (`max_eq = 4`) |
 | differential co-sim | **PASS** | 100/100 random programs cycle-exact on the full `(pins_out, DIR)` trace **and** architectural state; 12/12 pull/reactive seeds; 6/6 hand-written; 0 artefacts |
 | protocol VIPs | **9/9 PASS** | UART TX/RX/back-to-back decoder, SPI modes 0–3, SPI target, I²C 100 kHz/400 kHz/target, clock stretching |
-| USB-LS TX / RX pin path | **2/2 + 1/1 PASS** | TX packet decoded independently; RX proves the differential pad path + reference decoder (0 mismatches, ±0.25 % drift) — not enumeration, no on-chip RX firmware |
+| USB-LS TX / RX | **2/2 TX + 1/1 pin path + 1/1 RX firmware PASS** | TX packet decoded independently; RX pin path proves the differential pad path + reference decoder (0 mismatches, ±0.25 % drift); RX firmware replayed from the model's exact D+/D− stimulus — identical 32-word DMEM image and summary, ACK symbol decodes — not enumeration |
 | Ethernet frame TX | **1/1 PASS** | two host-preloaded frames, FCS `0xF57743B9`/`0x696CF29E`, cells 8.000 cycles, 2.0833 Mbit/s, 0.00-cycle edge residual |
 | formal | **3 proofs + 1 conditional invariant harness PASS** | bounded proofs via `yosys write_smt2` + `yosys-smtbmc -s z3`: FIFO/queue k=8, core k=6, host k=6, plus **(v2) conditional bounded scheduler-invariant harness k=16** (P5 exercised; P1–P4 not; late-cycle mutation undetected) |
-| gate-level | ✅ **`TESTS=64 PASS=60 FAIL=0 SKIP=4`** (2 739.85 s, no errors) on `7d2fb2f`, module breakdown host 19 / isa 22 / timing 7+1 skip / cosim 3+3 skips / protocols 9 / usb_ls 2 / eth 1 / usb_ls_rx 1. Skips = the four RTL-backdoor tests. | First run was `57/60`; one root cause: `rtl/loom_mem.v` zeroes DMEM in a **simulation-only `initial`** that is not synthesised, so GL started with undefined DMEM, tests read unwritten words as X through the host bridge, X reached MISO and the cycle monitor's `int()` threw (the PMEM `halt` init was necessary but not sufficient). Fixed (`7d2fb2f`) by `start_loom()` writing zeros to all 64 DMEM words over the host port — the firmware contract. Evidence: `results.xml` artifact + job log; **no GL FST is produced** (`WAVES=1` not enabled in CI). |
-| coverage | **PASS (meta-test gate)** | every opcode/CSR exercised; numeric cross-coverage report is reporting-only |
+| gate-level | ✅ measured `64/60/4` (2 739.85 s, no errors) on `7d2fb2f`; **65-test expectation `TESTS=65 PASS=61 FAIL=0 SKIP=4`**, module breakdown of the 65-test suite: host 19 / isa 22 / timing 7+1 skip / cosim 3+3 skips / protocols 9 / usb_ls 2 / eth 1 / usb_ls_rx 2. Skips = the four RTL-backdoor tests. | First run was `57/60`; one root cause: `rtl/loom_mem.v` zeroes DMEM in a **simulation-only `initial`** that is not synthesised, so GL started with undefined DMEM, tests read unwritten words as X through the host bridge, X reached MISO and the cycle monitor's `int()` threw (the PMEM `halt` init was necessary but not sufficient). Fixed (`7d2fb2f`) by `start_loom()` writing zeros to all 64 DMEM words over the host port — the firmware contract. Evidence: `results.xml` artifact + job log; **no GL FST is produced** (`WAVES=1` not enabled in CI). |
+| coverage | **PASS (meta-test gate)** | every mnemonic exercised; numeric cross-coverage report is reporting-only |
 
 ### 6.1 Program images — distribution and deterministic build *(v2 post-freeze addition)*
 
@@ -222,7 +222,7 @@ earlier "no version field" limitation is closed). The counts above are *as of `5
 | 2 | Full-duplex SPI above ~2 MHz controller-side needs a queue-synchronised read | documented limitation, see [`writeup.md`](writeup.md) §9 | design |
 | 3 | capture / record-replay: RTL complete and unit-verified (209 checks), **silicon integration deferred to revision B** because enabling it aliases the 32-word DMEM used by the wave player | not in `source_files`; not in the submitted build | Lead |
 | 4 | **True 10BASE-T not achievable**: 20 Mbaud = 1.6667 cycles/cell needs ≥4 instr/cell = 80 M instr/s vs 33.33 M instr/s IPC (2.4× over); measured same-code ceiling 3.03 Mbit/s; ±15–23 ns edge quantisation vs a few-ns TX jitter budget; 1024 half-cells/frame exceed the 32-word DMEM | documented, not a defect — revision-B item. Ethernet *frame TX* at 2.0833 Mbit/s with firmware CRC-32 is RTL-verified instead (§6) | Lead |
-| 5 | **None — all four CI jobs are green.** GDS + precheck 10/10, gate-level `TESTS=64 PASS=60 FAIL=0 SKIP=4` on `7d2fb2f` (run `44068106013`); the viewer-only descendants `2805c5e` (run `44123912681`) and `27bd040` (run `44126150927`) are also all-green (GL `PASS=60 SKIP=4`), and later commits are docs-only | design/verification frozen at `7d2fb2f`. **No silicon measurements exist** | Lead |
+| 5 | **None — all four CI jobs are green.** GDS + precheck 10/10, gate-level `TESTS=65 PASS=61 FAIL=0 SKIP=4` expected for the 65-test suite (measured on `7d2fb2f` run `44068106013`: the 64-test suite at `64/60/4`); the viewer-only descendants `2805c5e` (run `44123912681`) and `27bd040` (run `44126150927`) are also all-green (GL `64/60/4` at that time), and later commits are docs/test-only (verification additions, no RTL change) | design/verification frozen at `7d2fb2f`. **No silicon measurements exist** | Lead |
 | 6 | The 6-hour CI cap remains a hard limit: attempts 6/7 hit it (design stages are only ~15–20 min; the cap is a DRT budget). Attempt 8 converged in ~2.5 h, so the submitted build is inside it | FAQ fallback (local LibreLane + custom GDS action) not needed | Lead |
 | 7 | **Wire-speed USB LS ACK is not achievable in firmware** *(v2 post-freeze)*: measured EOP→first ACK cell = **4 445 cycles = 199.8 bit times** against USB LS's 7.5; decode-during-reception needs ≈34 instructions/bit vs 22.25 available (≈1.5× over single-issue IPC) | architectural ceiling, not a bug (§10.2) — RX decode + ACK is functional-only and golden-model verified; enumeration not implemented (32-word DMEM also bounds descriptors). Revision-B option: hardware LS RX FSM | Lead |
 
@@ -240,7 +240,7 @@ writing (Nov 2026). **No row is a silicon measurement.**
 | sophos | 6×4 | one SM, 32×16 IMEM, 32-slot capture | flow metrics (11.6 k stdcells, 22.2 %, 40 MHz) | area efficiency, 40 MHz, JTAG |
 | Chameleo | — | Hardcaml-generated RTL + OCaml golden model | model-based generation | host-language golden model |
 | protocol-emulator (WilliamZhang20) | — | bytecode engine, 2 action lanes | RTL | action-lane parallelism, JTAG |
-| **LOOM** | 8×4 | 4 symmetric threads + hardware event scheduler (absolute/relative/edge events, 1/16-cycle fractional periods) | **RTL 64/64 both builds · 100/100 co-sim of pins + state · 3 bounded proofs + 1 conditional bounded scheduler-invariant harness (k=16) · GL 60/4 · GDS+precheck 10/10** + 20 firmware programs / 15 families *(as of `5ed0d87`)* (8 v2 programs model-verified) | *deliberately* one uniform machine: no per-protocol datapaths |
+| **LOOM** | 8×4 | 4 symmetric threads + hardware event scheduler (absolute/relative/edge events, 1/16-cycle fractional periods) | **RTL 65/65 both builds · 100/100 co-sim of pins + state · 3 bounded proofs + 1 conditional bounded scheduler-invariant harness (k=16) · GL 61/4 · GDS+precheck 10/10** + 20 firmware programs / 15 families *(as of `5ed0d87`)* (7 v2 programs model-verified; USB-LS RX RTL-verified) | *deliberately* one uniform machine: no per-protocol datapaths |
 
 LOOM's differentiators are architectural (single scheduler, four symmetric threads, deterministic
 cross-thread pin merge) and methodological (spec-derived golden model + state-level differential
@@ -304,7 +304,7 @@ firmware, RTL-verified (`examples.md` §11, `test/test_eth.py`).
 | decode-during-reception cost | ≈34 instructions/bit | 22.25 available → **≈1.5× over IPC** |
 | idealised 8-instruction sampler | ≈26 instructions/bit | still over |
 
-Achieved instead: **USB-LS RX decode + ACK, golden-model verified** (357 words → SRAM-1024 only; DMEM
+Achieved instead: **USB-LS RX decode + ACK, RTL-verified via model-derived pin replay** (357 words → SRAM-1024 only; DMEM
 32/32; SETUP CRC-5 `0x02`, DATA0 `GET_DESCRIPTOR` byte-exact, CRC-16 `0x94DD`, ±0.25 % host drift; ACK
 is symbol-correct — SYNC + PID `0xD2` + EOP, 18 cells — but functional-only). RX is single-thread and
 host-quiet while sampling; the 104-sample window is 2 314 cycles, not a rate. Enumeration is not

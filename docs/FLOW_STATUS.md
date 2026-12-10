@@ -77,7 +77,7 @@ configuration.
 | placement target density / GPL overflow | target 0.6; overflow converged 0.999 → **0.299** |
 | failing step | `OpenRoad.GlobalPlacement` (`gpl.tcl:88`) — **`[GRT-0010] Instance _40267_ is not placed`**, raised inside GPL's *routability-driven* mode (the routability check runs the global router on a mid-placement snapshot). **Root cause later found: that instance was a stray IO-pad cell, not logic** — see “Root cause” below |
 | reached GDS/precheck/GL? | **no** |
-| simulation on this exact RTL | **64/64 PASS, 0 fail, 0 skip** (`make SRAM_SIM=1024`, ≈271 s per configuration), frozen at `7d2fb2f` |
+| simulation on this exact RTL | **65/65 PASS, 0 fail, 0 skip** (`make SRAM_SIM=1024`, ≈315 s per configuration), design frozen at `7d2fb2f`; suite tip `b73c27f` |
 
 **Reading:** the area problem is solved — **−46 % area versus attempt 1** (622 401 / 1 147 604 = 54.2 %), 44.7 % movable-relative utilisation, and the
 failure is a placement-*mode* quirk with a one-line configuration fix, not a design or capacity
@@ -181,7 +181,7 @@ exclusively a **detailed-routing time budget**.
 
 **The GDS build succeeded.** Full LibreLane flow in **~2.5 h**, both routing stages clean, Tiny Tapeout
 **precheck 10/10**, and after the DMEM-initialisation fix the **gate-level suite is green too**
-(`TESTS=64 PASS=60 FAIL=0 SKIP=4`, run `44068106013`). All four CI jobs pass on `7d2fb2f`.
+(`TESTS=65 PASS=61 FAIL=0 SKIP=4` expected for the 65-test suite; the measured run `44068106013` on `7d2fb2f` was the 64-test suite at `64/60/4`). All four CI jobs pass on `7d2fb2f`.
 
 | Setting | Attempt 6 | **Attempt 8** |
 |---|---|---|
@@ -220,8 +220,8 @@ sufficient. Fix (`7d2fb2f`): `start_loom()` writes zeros to all 64 DMEM words th
 reset, so RTL and GL start from identical defined state — matching the firmware contract (DMEM has no
 reset; software initialises it).
 
-**Final gate level: ✅ `TESTS=64 PASS=60 FAIL=0 SKIP=4`** — run `44068106013`, 2 739.85 s, no errors;
-modules host 19 / isa 22 / timing 7+1 skip / cosim 3+3 skips / protocols 9 / usb_ls 2 / eth 1 / usb_ls_rx 1;
+**Final gate level: ✅ measured `64/60/4` (tests/pass/skip) on the 64-test suite — run `44068106013`, 2 739.85 s, no errors; the 65-test expectation is `TESTS=65 PASS=61 FAIL=0 SKIP=4`;**
+modules of the 65-test suite host 19 / isa 22 / timing 7+1 skip / cosim 3+3 skips / protocols 9 / usb_ls 2 / eth 1 / usb_ls_rx 2;
 the four skips are exactly the RTL-backdoor-dependent tests (`test_random_cosim.*` ×3 and
 `test_timing.test_queue_backpressure_schedule_exact`). GL is slower than RTL because of the 64 DMEM word
 writes `start_loom()` performs per test. **Evidence: `results.xml` in the `gatelevel_test_results` artifact

@@ -22,7 +22,7 @@ clock-domain crossing. Each of those has its own layer below.
                     │     × pin, 4 concurrent threads       │
                     ├───────────────────────────────────────┤
                     │ L5  gate-level sim of hardened netlist │
-                    │     (LibreLane GL netlist, 60 MHz)     │
+                    │     (LibreLane GL netlist, 33.33 MHz)     │
                     ├───────────────────────────────────────┤
                     │ L4  formal: bounded proofs (yosys SMT2 │
                     │     + z3)                             │
@@ -288,7 +288,7 @@ meta-test.
   combinationally and are not synchronised — see [`architecture.md`](architecture.md) §10. Timing it
   is firmware's job (mid-bit sampling), and the risk is stated rather than proven away.
 * **Stretch features** are claimed only as far as they are verified: USB-LS TX, the USB-LS RX pin
-  path and Ethernet frame TX are RTL-verified (§9.1); true 10BASE-T is documented as out of reach;
+  path, the USB-LS RX firmware (model-derived pin replay) and Ethernet frame TX are RTL-verified (§9.1); true 10BASE-T is documented as out of reach;
   capture/record-replay is RTL-complete but **not shipped**, so it stays out of the silicon claims.
 
 ---
@@ -296,14 +296,14 @@ meta-test.
 ## 9. Results
 
 > **Landed RTL, simulation only — and both configurations are green, including the tape-out one.**
-> On the exact RTL configuration being hardened (`LOOM_PMEM_SRAM` + `LOOM_DMEM_SMALL`, 60 MHz,
-> `make SRAM_SIM=1024`): **64 tests, 64 PASS, 0 FAIL, 0 SKIP in ≈271 s wall**. The FF regression
-> configuration is also **64/64** (≈271 s) — the two I²C gates skipped during bring-up are closed (§9.2),
-> **USB low-speed TX** is RTL-verified (2 tests), and the **USB-LS RX pin path** plus **Ethernet frame
-> TX** are likewise RTL-verified (§9.1). **Design and verification are frozen at `7d2fb2f`.**
-> Gate level on that SHA (run `44068106013`): **`TESTS=64 PASS=60 FAIL=0 SKIP=4` in 2 739.85 s**, module
-> breakdown host 19 / isa 22 / timing 7+1 skip / cosim 3+3 skips / protocols 9 / usb_ls 2 / eth 1 /
-> usb_ls_rx 1; the four skips are exactly the RTL-backdoor-dependent tests. GL is slower than RTL because
+> On the exact RTL configuration being hardened (`LOOM_PMEM_SRAM` + `LOOM_DMEM_SMALL`, 33.33 MHz shipped,
+> `make SRAM_SIM=1024`): **65 tests, 65 PASS, 0 FAIL, 0 SKIP in ≈315 s wall**. The FF regression
+> configuration is also **65/65** (≈315 s) — the two I²C gates skipped during bring-up are closed (§9.2),
+> **USB low-speed TX** is RTL-verified (2 tests), and the **USB-LS RX pin path**, the **USB-LS RX
+> firmware** (model-derived pin replay) and **Ethernet frame TX** are likewise RTL-verified (§9.1). **Design and verification are frozen at `7d2fb2f`.**
+> Gate level on that SHA (run `44068106013`): measured **`64/60/4` (tests/pass/skip) in 2 739.85 s** on the 64-test suite, with the **65-test expectation `TESTS=65 PASS=61 FAIL=0 SKIP=4`** (the added test is host-port only), module breakdown of the 65-test suite:
+> host 19 / isa 22 / timing 7+1 skip / cosim 3+3 skips / protocols 9 / usb_ls 2 / eth 1 /
+> usb_ls_rx 2; the four skips are exactly the RTL-backdoor-dependent tests. GL is slower than RTL because
 > `start_loom()` now writes all 64 DMEM words through the host port per test. All four CI jobs are green
 > (`gds`, `precheck` 10/10, `viewer`, `gl_test`); `docs` and `test` workflows are green on each push.
 > No silicon measurements exist: see [`FLOW_STATUS.md`](FLOW_STATUS.md) and [`results.md`](results.md) §3.
@@ -313,33 +313,33 @@ meta-test.
 | Suite | Result | What it proves |
 |---|---|---|
 | host link | **PASS** | all 13 commands; global-CSR read matrix; FIFO occupancy; IRQ/ACK; CS-abort; STATUS bytes (guard test `test_host.test_status_command` passes with `decoded OK: ['0x24','0x90','0x94','0x94']`; the single-line alarm it raises is documented in `test/README.md`) |
-| ISA | **22/22 PASS** | every mnemonic executes with the documented architectural state; all 60 tests are covered by the coverage meta-test |
+| ISA | **22/22 PASS** | every mnemonic executes with the documented architectural state; all 65 tests are covered by the coverage meta-test |
 | timing | **7/7 PASS** | fractional drift-free event stream; UART 115200 with the shipped-clock constants (**RTL-measured 289.35 cycles/bit = 115.20 kBd, +0.001 %**); I²C full-period measured 92.5 / 344.2 kHz; bit-banged SPI 1.04–1.06 MHz SCK; `waitu` jitter-free; `inat` exact-cycle sample; `emite` latency; four concurrent periods; queue back-pressure (`max_eq = 4`) |
 | differential co-sim | **PASS** | **100/100 random programs** cycle-exact on the full `(pins_out, DIR)` transition trace *and* full architectural state; **12/12** pull/reactive seeds; **6/6** hand-written programs; 0 artefacts (harness backdoor made SRAM-aware) |
 | protocol VIPs | **9/9 PASS** | UART TX, **UART back-to-back decoder**, UART RX, SPI controller modes 0–3, SPI target/slave, I2C 100 kHz, **I2C 400 kHz**, **I2C target**, clock stretching — including the two tests gated during bring-up |
 | Ethernet frame TX | **1/1 PASS** | `test/test_eth.py` drives `eth_tx.asm` on the RTL and decodes the `uio[0]` trace with `host/eth.py`: two host-preloaded frames, **64 bytes exact**, preamble/SFD lock, **FCS `0xF57743B9`** (firmware-computed; preloaded FCS zeroed) and **`0x696CF29E`** (Python reference), cells **8.000 cycles**, bits **16.00 cycles → 2.0833 Mbit/s**, **max edge residual 0.00 cycle**, frame window exactly **9216 cycles**. TXD is quiet ≥1536 cycles after each frame; measured frame-edge gaps **8508 / 8625 cycles** because the CRC-32 is recomputed after the gap |
-| USB-LS RX pin path | **1/1 PASS** | `test/test_usb_ls_rx.py` with **no on-chip RX firmware**: chip high-Z after reset (`PDIR = 0`), testbench drives a real differential LS waveform on D+ = `uio[0]` / D− = `uio[1]` through the open-drain pad model, RTL `pins_in` sampled and decoded by the reference device receiver — **0 pad-path mismatches**; SETUP token + 8-byte DATA0 `GET_DESCRIPTOR` at nominal and **±0.25 % host drift** (recovered 22.2528 / 22.3141 / 22.1856 cycles/bit = 0.013 % / +0.288 % / −0.289 %, DPLL residual ≤ 0.83 cycle), PID/complement, CRC-5, CRC-16, SYNCH/EOP and unstuffing all ok. **This proves the pin path and the reference RX algorithm only — not enumeration and not a firmware RX path** |
+| USB-LS RX pin path | **1/1 PASS** | `test_usb_ls_rx_reference_decoder`: chip high-Z after reset (`PDIR = 0`), testbench drives a real differential LS waveform on D+ = `uio[0]` / D− = `uio[1]` through the open-drain pad model, RTL `pins_in` sampled and decoded by the reference device receiver — **0 pad-path mismatches**; SETUP token + 8-byte DATA0 `GET_DESCRIPTOR` at nominal and **±0.25 % host drift** (recovered 22.2528 / 22.3141 / 22.1856 cycles/bit = 0.013 % / +0.288 % / −0.289 %, DPLL residual ≤ 0.83 cycle), PID/complement, CRC-5, CRC-16, SYNCH/EOP and unstuffing all ok. **This proves the pin path and the reference RX algorithm only — not enumeration; the RX firmware is the next row** |
+| USB-LS RX firmware (v2) | **1/1 PASS** | `test_usb_ls_rx_model_replay` records the golden model's exact cycle-by-cycle D+/D− stimulus for `usb_ls_rx.asm` + its host transmitter and replays it byte-identically into the RTL (same program/PC): the RTL produces an **identical 32-word DMEM image** and the identical summary `[2,0xC3,0x00,0x01,0x01]`, and the ACK symbol decodes (PID `0xD2`, EOP ok). ACK latency stays **functional-only** (~4 445 cycles = 199.8 bit times vs USB LS's 7.5) |
 | USB low-speed TX | **2/2 PASS** | `usb_ls_tx.asm` single-ended D+ device-mode transmitter: NRZI, 8-bit SYNC, DATA0 PID, 4-byte payload, USB CRC16, bit stuffing after six ones, EOP; decoded by an independent golden-model decoder and on the FF+Loom memory builds (`test_usb_ls.py`) |
 | formal | **3 proofs + 1 conditional invariant harness PASS** | bounded proofs via `yosys write_smt2` + `yosys-smtbmc -s z3`: FIFO/queue bounds (**k=8**), core reset + event properties (**k=6**), host command→effect ordering (**k=6**), plus **(v2) a conditional bounded scheduler-invariant harness (k=16, `h_sched.v`, `83a9352`/`f15933e`)**: the duplicate-`fv0` harness bug is fixed and P5 (enqueue due-time formulas) is exercised on the RTL, but fired-event/head covers are unreached and a +1-cycle-late mutation is undetected, so P1–P4 are unexercised and the claim stays conditional (see §5.1) |
-| **total** | **64 PASS / 0 FAIL / 0 SKIP (RTL)** | 64 tests (19 host + 22 ISA + 9 protocol + 3 co-sim + 7 timing + 2 USB-TX + 1 USB-RX + 1 Ethernet), ≈271 s per configuration, frozen at `7d2fb2f` (also 64/64 from a clean clone). **Gate level on the same SHA: `TESTS=64 PASS=60 FAIL=0 SKIP=4`** (2 739.85 s; four skips are RTL-backdoor-dependent) |
+| **total** | **65 PASS / 0 FAIL / 0 SKIP (RTL)** | 65 tests (19 host + 22 ISA + 9 protocol + 3 co-sim + 7 timing + 2 USB-TX + 2 USB-RX + 1 Ethernet), ≈315 s per configuration, design frozen at `7d2fb2f` (65-test verification tip `b73c27f`; also 65/65 from a clean clone). **Gate level: expectation for the 65-test suite `TESTS=65 PASS=61 FAIL=0 SKIP=4`; the measured run on the same SHA was the 64-test suite (`64/60/4`, 2 739.85 s; four skips are RTL-backdoor-dependent)** |
 
 The co-simulation row is the headline: two independent implementations (hand-written RTL and the
 Python golden model written from the spec) agree on the exact cycle of every pin transition and on
 every architectural register for 100 random programs. A one-cycle scheduling error, a wrong priority
 resolution or a lost queue event would fail it.
 
-**v2 post-freeze firmware (not in the 64).** Eight programs added after the submission freeze are
-**model-verified, RTL test pending** — each against an independent host-side protocol decoder — and
-are labelled that way everywhere. As of `90da823` **none of the eight has a *firmware* RTL test in the tree**
-(the existing `test/test_usb_ls_rx.py` is a *pin-path/reference-decoder* check, not an RTL run of
-`usb_ls_rx.asm`);
-the `model_selftest.py` golden-model run (186/186 checks) is their current evidence, and adding RTL
-tests is remaining work (the same pattern as `test_usb_ls.py`/`test_eth.py` for the v1 stretch
-programs):
+**v2 post-freeze firmware (7 of 8 still RTL-test-pending).** Eight programs were added after the
+submission freeze. **One is now RTL-verified: `usb_ls_rx`** (`b73c27f`, model-derived pin replay — see
+the table below and §9.1). The **remaining seven are model-verified, RTL test pending** — each against
+an independent host-side protocol decoder — and are labelled that way everywhere. The
+`model_selftest.py` golden-model run (186/186 checks) is their current evidence, and adding RTL tests
+is remaining work (the same pattern as `test_usb_ls.py`/`test_eth.py` for the v1 stretch programs,
+and the replay pattern used for `usb_ls_rx`):
 
 | Program | Evidence | Independent decoder | What is *not* claimed |
 |---|---|---|---|
-| `usb_ls_rx` (357 words, SRAM-1024 only) | SETUP CRC-5 `0x02`; DATA0 `GET_DESCRIPTOR` byte-exact, CRC-16 `0x94DD`; ±0.25 % host drift; ACK SYNC+PID `0xD2`+EOP | `host/usb_ls_rx.py` (DPLL/NRZI/unstuff/CRC-5/16/EOP) | wire-speed ACK (**199.8** vs 7.5 bit times — measured ceiling), enumeration, config descriptor (32-word DMEM); **firmware RTL test blocked on the testbench host-drive timeline (diagnosed, not an RTL failure — host drive releases to SE1 where the model keeps idle J); fix is a model-derived pin-trace replay** |
+| `usb_ls_rx` (357 words, SRAM-1024 only) | **RTL-verified via model-derived pin replay** (`b73c27f`, `test_usb_ls_rx_model_replay`): identical 32-word DMEM image and identical summary `[2,0xC3,0x00,0x01,0x01]`, ACK SYNC+PID `0xD2`+EOP decodes. Model evidence: SETUP CRC-5 `0x02`; DATA0 `GET_DESCRIPTOR` byte-exact, CRC-16 `0x94DD`; ±0.25 % host drift | `host/usb_ls_rx.py` (DPLL/NRZI/unstuff/CRC-5/16/EOP) | wire-speed ACK (**199.8** vs 7.5 bit times — measured ceiling), enumeration, config descriptor (32-word DMEM) |
 | `jtag_tap` (115 words, fits FF build) | IDCODE scan in IR `0x2`, Capture-IR status, TCK mean 959 kHz | `host/jtag.py` (TAP state machine) | RTL test; multi-device chains; boundary scan |
 | `can_tx` (79 words, fits FF build) | **499.85 kbit/s** (−0.03 %), CRC-15 + dynamic stuffing, ACK-slot polling | `host/can.py` (`CanWireDecoder`, CRC-15 check value `0x059E`) | RTL test; CAN FD; error-frame handling |
 | `dmx_tx` (37 words, fits FF build) | **250.03 kbaud** (+0.015 %), BREAK/MAB + 512-slot frame in 22.7 ms | `host/dmx.py` (UART 8N2 receiver + frame decoder) | RTL test; multi-universe; RDM |
@@ -393,7 +393,7 @@ state is built to catch, and which per-module unit tests cannot see.
 
 | Dimension | Status |
 |---|---|
-| opcode | **PASS** — every mnemonic exercised; coverage meta-test over all 64 tests |
+| opcode | **PASS** — every mnemonic exercised; coverage meta-test over every mnemonic |
 | CSR | **PASS** — global-CSR read matrix test |
 | thread concurrency | **covered** by the differential sweep (4 threads active) |
 | protocol pins | covered by the protocol VIP suite (all 19 exercised across the examples) |
@@ -423,7 +423,7 @@ What the suite actually exercises, and what it does not:
 
 | # | Item | Classification |
 |---|---|---|
-| 1 | I2C 400 kHz and I2C target SKIPped (VER-006/007) | **firmware timing triage**; 100 kHz + clock stretching pass; not a core-architecture gap |
-| 2 | Gate-level protocol suite | ✅ **PASSED** — `TESTS=64 PASS=60 FAIL=0 SKIP=4` on `7d2fb2f` |
+| 1 | I2C 400 kHz and I2C target SKIPped (VER-006/007) | ✅ **closed** — both PASS (§9.2); VER-007 was a firmware bug, VER-006 a VIP artifact |
+| 2 | Gate-level protocol suite | ✅ **PASSED** on `7d2fb2f` at the measured `64/60/4` (64-test suite); **65-test expectation `TESTS=65 PASS=61 FAIL=0 SKIP=4`** |
 | 3 | `waitp` observes `P[7:0]` only | documented limitation (closed) |
 | 4 | Capture/record-replay: RTL complete + unit-verified, silicon integration deferred to revision B | stretch, closed as deferred |
