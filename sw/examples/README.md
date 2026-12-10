@@ -70,9 +70,9 @@ protocols share one 1-instruction/cycle datapath.
 | `ws2812.asm` | — | DATA=P[12]=uo[4] | 47 | model-verified | 800 kHz (T0H 13.3 / T1H 26.7 cyc), 50 us latch |
 | `ps2_target.asm` | — | CLK=P[13]=uo[5], DATA=P[14]=uo[6] | 58 | model-verified | 14.28 kHz clock, 11-bit frames + odd parity |
 | `onewire.asm` | — | DQ=P[7]=uio[7] (open-drain) | 91 | model-verified | standard-speed, +25.0 C DS18B20 scratchpad |
-| `usb_ls_tx.asm` (stretch) | — | D+=P[0]=uio[0] | 96 | model-verified (TX only) | 1.4980 Mbit/s (−0.13 %), 22.25 cyc/bit |
-| `eth_tx.asm` (stretch) | — | TXD=P[0]=uio[0] | 97 | model-verified | Manchester 2.083 Mbit/s (4.167 Mbaud), CRC-32 FCS in firmware |
-| `usb_ls_rx.asm` (stretch) | — | D+=P[0]=uio[0], D−=P[1]=uio[1] | 357 | model-verified (SRAM-1024 only) | RX decode + ACK: 22.25 cyc/bit, CRC-5/16, EOP; enumeration not implemented |
+| `usb_ls_tx.asm` (stretch) | — | D+=P[0]=uio[0] | 96 | **RTL-verified** (`test_usb_ls.py`) | 1.4980 Mbit/s (−0.13 %), 22.25 cyc/bit |
+| `eth_tx.asm` (stretch) | — | TXD=P[0]=uio[0] | 97 | **RTL-verified** (`test_eth.py`) | Manchester 2.083 Mbit/s (4.167 Mbaud), CRC-32 FCS in firmware |
+| `usb_ls_rx.asm` (stretch) | — | D+=P[0]=uio[0], D−=P[1]=uio[1] | 357 | **RTL-verified** (`test_usb_ls_rx.py`, model-derived replay; SRAM-1024 only) | RX decode + ACK: 22.25 cyc/bit, CRC-5/16, EOP; enumeration not implemented |
 | `jtag_tap.asm` | — | TCK=P[0], TMS=P[1], TDI=P[2], TDO=P[3] (all uio) | 115 | model-verified | ~0.96 MHz TCK (mean 34.8 cyc), IDCODE 0x14B5A5A5 IR+DR readback |
 | `can_tx.asm` | — | TXD=P[10]=uo[2], RXD=P[11]=ui[3] | 79 | model-verified (TX) | 499.85 kbit/s (66.6875 cyc/bit), firmware CRC-15 + stuffing, ACK |
 | `dmx_tx.asm` | — | DMX=P[10]=uo[2] | 35 | model-verified | 250.04 kbaud (133.3125 cyc/bit), 512-slot universe |
@@ -243,7 +243,7 @@ four-program demo needs the 1024-word SRAM build.
 ## USB 1.1 low-speed device RX + ACK — stretch (`usb_ls_rx.asm`)
 
 Device-side receive path for the USB LS stretch goal.
-**Rung status: (1) RX decode ✅ (golden-model verified), (2) ACK response ✅ but
+**Rung status: (1) RX decode ✅ RTL-verified by model-derived pin replay, (2) ACK response ✅ but
 functional-only (measured latency far outside the USB window), (3) enumeration
 state machine ❌ not implemented — documented boundary below.**
 
@@ -614,7 +614,7 @@ re-running the 186 checks and the RTL protocol suite.
 * `usb_ls_tx.asm` is a **stretch prototype**: device→host TX only, single-ended
   D+ (external D− tie + 1.5 kΩ are board parts), golden-model-proven; RX/DPLL
   and host enumeration are not implemented.
-* `usb_ls_rx.asm` is **RX decode + ACK only** (golden-model verified): the
+* `usb_ls_rx.asm` is **RX decode + ACK only** (RTL-verified via model-derived pin replay): the
   ACK is symbol-correct but ~198 bit times late (not USB real-time compliant),
   and the enumeration state machine is not implemented; it needs the SRAM-1024
   build (357 words) and must run single-thread/host-quiet while sampling.
