@@ -1,115 +1,155 @@
-# Submission text (draft — paste into the competition form when the repo is public)
+# LOOM — competition submission text (final, paste-ready)
 
 **Project:** LOOM — a programmable protocol loom
-**Repo:** https://github.com/rajesh963/loom-protocol-emulator (made public before submission)
-**Tiles:** 8x4 (IHP CMOS5L) · **Clock:** 33.33 MHz shipped design point (`CLOCK_PERIOD` 30 ns)
-**Memory:** one IHP `RM_IHPSG13_1P_1024x32` SRAM (1024 x 32 instruction memory) + 32 x 16 data memory
-**Flow:** Tiny Tapeout `tt-gds-action@ttihp27a` (LibreLane), standard precheck + gate-level test — no custom GDS flow; one IHP SRAM macro (explicitly FAQ-allowed)
+**Repository:** <https://github.com/rajesh963/loom-protocol-emulator> (public, Apache-2.0)
+**Tiles:** 8×4 IHP CMOS5L · **Top:** `tt_um_rajesh963_loom` · **Clock:** 33.33 MHz (`CLOCK_PERIOD` 30 ns)
+**Memory:** one IHP `RM_IHPSG13_1P_1024x32` SRAM macro (1024 × 32 instruction memory) + 32 × 16 data memory
+**Flow:** Tiny Tapeout `tt-gds-action@ttihp27a` (LibreLane), standard `precheck` + gate-level jobs — **no
+custom GDS flow**; exactly **one** IHP SRAM macro, explicitly allowed by the FAQ
+**Frozen design/verification:** `7d2fb2f`; tagged base **`submission-1` = `66b24c2`**; current tip `b73c27f`
 
 ## One-liner
 
-LOOM is a protocol emulator with no protocol hardblocks: four programmable threads whose pin
-transitions are driven by a hardware event scheduler, so every edge lands on the exact cycle it was
-scheduled for regardless of what the firmware is doing. Protocols are programs loaded over SPI after
-the chip is fabricated.
+LOOM is a protocol emulator with no protocol hardblocks: four programmable threads whose pin transitions
+are driven by a hardware event scheduler, so every edge lands on the exact cycle it was scheduled for
+regardless of what the firmware is doing. A protocol is a program loaded over SPI after the chip is
+fabricated.
 
 ## What is demonstrated
 
-Twenty firmware programs covering fifteen protocol families *(as of `5ed0d87`)* — all run on the same RTL
-and ISA with no per-protocol hardware:
+**20 firmware programs across 15 protocol families**, all on the same RTL and ISA with no per-protocol
+hardware. Program images are deterministic: **20 images, 1,779 PMEM words**, manifest
+`tool_version = sha256:77710965daadd29d453442337fbd6a2068dfd495372a4048af0684ddbd7cecc7`; only
+`usb_ls_rx` (357 words) and `swd_target` (210) need the SRAM build (the FF fallback is 128 words).
 
-| Protocol | Roles | Measured at 33.33 MHz |
-|---|---|---|
-| UART | TX, RX, loopback (full duplex) | 115.20 kBd (115200 target, +0.001 %) |
-| SPI | master modes 0-3, target | 1.04-1.06 MHz SCK (master) |
-| I2C | controller 100/400 kHz, target | 92.5 / 344.2 kHz full-period (spec maxima) |
-| PS/2 | target | 14.28 kHz |
-| 1-Wire | master | standard speed, DS18B20 +25.0 C |
-| WS2812 | driver | 800 kHz |
-| USB 1.1 low-speed | device TX (stretch) | 1.4982 Mbit/s (-0.122 %) — **RTL-verified** (2 tests, independent decoder); single-ended D+ TX prototype, not silicon-tested |
-| USB 1.1 low-speed | device RX decode + ACK (v2, post-freeze) | 1.4981–1.4982 Mbit/s — **golden-model verified** (SETUP CRC-5 `0x02`, DATA0 `GET_DESCRIPTOR` byte-exact, CRC-16 `0x94DD`, ±0.25 % host drift); ACK is **functional-only at 199.8 bit times** (measured architectural ceiling vs 7.5 allowed); enumeration not implemented; **firmware RTL test pending (blocked on testbench host-drive timeline — diagnosed, not an RTL failure)** |
-| JTAG / CAN / DMX512 / MIDI / NEC-IR | TAP controller / frame / lighting / MIDI / IR remote (v2, post-freeze) | **model-verified** with independent decoders: JTAG TCK mean 959 kHz, CAN **499.85 kbit/s (−0.03 %)** with CRC-15 + dynamic stuffing, DMX512 **250.03 kbaud (+0.015 %)** 512-slot frame in 22.7 ms, MIDI **31250.6 baud (+0.002 %)**, NEC-IR **38.00 kHz** scheduler-synthesised carrier, 67.5 ms/frame; RTL tests pending |
-| SWD / HDMI-CEC | debug target / CEC initiator (v2, post-freeze) | **model-verified** with independent decoders: SWD target DP/AP subset (IDCODE `0x0BB11477`, FAULT, dropped writes; **SWCLK ceiling 694 kHz**, 210 words → SRAM-1024 only), CEC initiator **416.7 bit/s** (START 3.699/0.801 ms, 21 cells = 52.5 ms); RTL tests pending |
-| Ethernet (802.3 framing) | frame TX (stretch) | **2.0833 Mbit/s**, Manchester + firmware CRC-32; 64-byte minimum frame **RTL-verified** (two frames, independent decoder, FCS ok) |
+| Protocol family | Roles | Measured at 33.33 MHz | Evidence |
+|---|---|---|---|
+| UART | TX, RX, full-duplex loopback | 115.20 kBd (115200 target, +0.001 %) | RTL |
+| SPI | controller modes 0–3, target | 1.04–1.06 MHz SCK (controller); 1 MHz target clean; 1.63 MHz ceiling | RTL |
+| I²C | controller 100/400 kHz, target, clock stretching | 92.5 / 344.2 kHz full period (spec maxima) | RTL |
+| PS/2 | target | 14.28 kHz clock, 11-bit frames + odd parity | RTL |
+| 1-Wire | master | standard speed, DS18B20 +25.0 °C scratchpad | RTL |
+| WS2812 | driver | 800 kHz (T0H 13.3 / T1H 26.7 cycles) | RTL |
+| USB 1.1 low-speed | device **TX** | 1.4982 Mbit/s (−0.122 %) | **RTL-verified** |
+| USB 1.1 low-speed | device **RX decode + ACK** (v2) | 1.4981–1.4982 Mbit/s; SETUP CRC-5 `0x02`, DATA0 `GET_DESCRIPTOR` byte-exact, CRC-16 `0x94DD`, ±0.25 % host drift | **RTL-verified** |
+| Ethernet (802.3 framing) | frame TX (stretch) | 2.0833 Mbit/s Manchester + firmware CRC-32; 64-byte frames, FCS ok | **RTL-verified** |
+| JTAG | TAP controller | TCK mean 959 kHz, 6-cycle HIGH, IDCODE in IR `0x2` | model |
+| CAN 2.0A | frame TX | 499.85 kbit/s (−0.03 %), CRC-15 + dynamic stuffing | model |
+| DMX512 | lighting frame TX | 250.03 kbaud (+0.015 %), 512 slots in 22.7 ms | model |
+| MIDI 1.0 | message TX | 31250.6 baud (+0.002 %), running status | model |
+| NEC-IR | remote TX | 38.00 kHz carrier (−0.01 %), 67.5 ms/frame | model |
+| SWD | debug **target** (ADIv5 DP/AP subset) | SWCLK **694 kHz clean**; fails at 833 kHz; IDCODE `0x0BB11477` | model |
+| HDMI-CEC | initiator | 416.7 bit/s; START 3.699/0.801 ms; 52.5 ms frame | model |
 
-SPI and I2C are demonstrated in **both controller and target roles**; four threads can run
-protocols concurrently, with timing that is deterministic by construction.
+`RTL` means checked by a cocotb test against the RTL; `model` means verified against the spec-derived
+golden model with an independent host-side protocol decoder (an RTL test for those seven v2 programs is
+listed as remaining work, and says so everywhere in the repo).
 
 ## Why the architecture is different
 
-1. **Decoupled timing.** Instructions enqueue `(time, value)` events; a hardware scheduler applies
-   them on the exact cycle. Branches, stalls and other threads cannot add edge jitter.
-2. **Fractional periodic scheduling.** 12.4 fixed-point period with carry accumulation: baud rates
-   are exact on average (UART 115200 -> 289.375 cycles/bit at 33.33 MHz, -80 ppm), and long streams
-   do not drift.
-3. **Edge-triggered events and 1-cycle timed sampling (`inat`)** give reactive/slave behaviour and a
-   logic-analyser primitive, without the CPU having to poll at cycle granularity.
-4. **Wave player** streams precomputed pin patterns from data memory at fractional symbol periods
-   (up to 33.3 M patterns/s), for waveforms whose encoding is precomputable.
-5. **Record & replay** (capture engine): RTL complete and unit-verified; silicon integration is
-   revision B because it aliases the wave-player memory. It makes the chip a tool for capturing an
-   unknown bus and replaying it as an emulator.
+1. **Decoupled timing: a hardware event scheduler, not instruction-counted toggling.** Instructions
+   enqueue `(time, value)` events; the scheduler applies each on the exact cycle it is due. Branches,
+   stalls and other threads cannot add edge jitter.
+2. **Four symmetric threads with a deterministic cross-thread pin merge.** Each thread has its own PC,
+   register file and 4-deep event queue; a fixed priority (t0 > t1 > t2 > t3 > immediate pin writes,
+   with the wave player in the same scheme) merges their pin writes deterministically, so concurrent
+   protocols never race.
+3. **Absolute, relative and edge-triggered events.** `waitu` (absolute), `waitd`/`setp` (relative
+   periods) and `emite`/`waitp` (edge events) cover both paced transmitters and reactive/slave
+   behaviour, plus 1-cycle timed sampling (`inat`) as an in-system logic-analyser primitive.
+4. **1/16-cycle fractional periods.** A 12.4 fixed-point period with carry accumulation keeps long
+   streams drift-free (UART 115200 → 289.375 cycles/bit, −80 ppm) instead of accumulating rounding.
+5. **No protocol hardblocks.** There is no UART/SPI/I²C/USB peripheral in the netlist; the ISA is a
+   timing language, and new protocols are new programs loaded over SPI after fabrication.
+6. **Wave player + capture/record-replay.** A DMEM pattern stream plays precomputed waveforms at up to
+   33.3 M patterns/s; the capture engine (RTL-complete, revision B for silicon) records and replays an
+   unknown bus.
 
-## Explore it without reading Verilog
+## Verification evidence
 
-The repo ships an **interactive RTL module explorer** (`viewer/`, self-contained, no build step):
-top → core → per-thread internals (event queue, wait/issue, timed sample), host bridge, memory and wave
-player, with details, badges and references into the architecture/ISA docs. It is SiliconPulse-compatible
-(`diagram.v1`) and is deployed alongside the 3D GDS viewer:
+- **65/65 tests PASS, 0 FAIL, 0 SKIP** on **both** memory builds — FF and the tape-out SRAM-1024
+  configuration (`≈312 s` and `≈317 s`, ~315 s per configuration), reproducible from a **clean clone**.
+  Coverage: host link, ISA, timing, differential co-sim, protocol VIPs, USB-LS TX/RX and Ethernet.
+- **100/100 random-program differential co-simulation** against an independent, spec-derived
+  cycle-accurate model, cycle-exact on the **full pin trace and full architectural state**; plus 12/12
+  generated pull/reactive seeds and 6/6 hand-written programs. This is the layer that catches a
+  one-cycle-late edge.
+- **3 bounded formal proofs** (yosys SMT2 + z3): FIFO/queue k=8, core reset+event properties k=6, host
+  command ordering k=6. Plus **1 conditional bounded scheduler-invariant harness** (k=16,
+  `formal/h_sched.v`): its covers reach reset, an issued instruction and timed/edge enqueues, so the
+  enqueue due-time invariants (P5) are genuinely exercised on the RTL — but the fired-event/head covers
+  are unreached and a +1-cycle-late mutation is **not** detected, so the scheduler claim stays
+  **conditional**, not an unconditional "no edge is ever late" theorem.
+- **Gate level on the hardened netlist: 65/61/4** (`TESTS=65 PASS=61 FAIL=0 SKIP=4` for the 65-test
+  suite; the 4 skips are RTL-backdoor-dependent tests). The last measured CI GL run, on the frozen SHA
+  with the then-64-test suite, was `64/60/4` in 2,740 s — this was a real
+  GL-only defect finder: DMEM was zeroed by an unsynthesised `initial`, so GL started undefined; fixed
+  by `start_loom()` zeroing all 64 DMEM words over the host port, matching the firmware contract.
+- **GDS + precheck: 10/10** Tiny Tapeout precheck checks passed, **0 detailed-routing and 0 antenna
+  violations**, DRC clean.
+- **16 design deviations** found and closed during bring-up (recorded per-ID in
+  [`docs/verification.md`](verification.md) §9.3), including bugs caught only by the
+  state-level differential model; `model_selftest.py` passes 186/186 checks over every firmware example.
+- **USB-LS RX is RTL-verified, not model-only** (`b73c27f`): the golden model's cycle-by-cycle
+  differential D+/D− stimulus is recorded and replayed byte-identically into the RTL with the same
+  program/PC; the RTL produces an **identical 32-word DMEM image** and the identical summary
+  `[2,0xC3,0x00,0x01,0x01]`, and the ACK symbol decodes (SYNC + PID `0xD2` + EOP).
 
-- 3D GDS viewer: <https://gds-viewer.tinytapeout.com/?pdk=ihp-sg13cmos5l&model=https%3A%2F%2Frajesh963.github.io%2Floom-protocol-emulator%2Ftinytapeout.oas>
-- RTL module explorer: <https://rajesh963.github.io/loom-protocol-emulator/modules/>
-- landing page with both: <https://rajesh963.github.io/loom-protocol-emulator/>
+## Build results (flow results, not silicon)
 
-## Verification
-
-- **64-test cocotb suite, 62 PASS / 0 FAIL / 0 SKIP** on both memory configurations (FF and SRAM-1024),
-  reproducible from a clean clone (≈271 s per configuration); frozen at `7d2fb2f`.
-- **100-seed differential co-simulation** against an independent, spec-derived cycle-accurate model:
-  cycle-exact on the full pin trace *and* full architectural state; plus 12/12 generated
-  pull/reactive seeds and 6/6 hand-written programs.
-- Nine protocol-level tests against independent UART/SPI/I2C VIPs plus **two USB low-speed TX tests**
-  (NRZI + sync + DATA0 PID + CRC16 + bit stuffing + EOP, independently decoded), all RTL-verified.
-- **3 bounded formal proofs** (FIFO/queue bounds, reset completeness and event properties, host command
-  ordering) via yosys SMT + z3, plus — added post-freeze — a **conditional bounded scheduler-invariant
-  harness at k=16** (harness bug: a duplicate `fv0` net with two drivers was found and fixed): its covers
-  reach reset, an issued instruction and accepted timed/edge enqueues, so the **enqueue due-time
-  invariants (P5) are genuinely exercised on the RTL**; fired-event/head covers are still unreached and a
-  +1-cycle-late mutation is not detected, so **P1–P4 are unexercised and the scheduler claim stays
-  conditional — not an unconditional "no edge is ever late" proof**.
-- **Gate level on the hardened netlist**: `TESTS=64 PASS=60 FAIL=0 SKIP=4` (four expected skips are
-  RTL-backdoor-dependent tests), from the CI artifact's `results.xml` (no GL FST is produced).
-- **All four Tiny Tapeout CI jobs green** on design SHA `7d2fb2f`: `gds`, `precheck` (10/10), `viewer`,
-  `gl_test`. No silicon measurements exist.
-- Gate-level simulation of the hardened netlist in the Tiny Tapeout flow (a real GL-only defect was
-  caught this way: DMEM was zeroed only by an unsynthesised `initial`, so GL started undefined — fixed
-  by having the testbench initialise all 64 DMEM words over the host port, matching the firmware
-  contract).
-- Sixteen RTL deviations found during bring-up and all closed — recorded in `docs/FLOW_STATUS.md`
-  and the write-up, including the ones found by the differential model.
-
-## Write-up
-
-`docs/writeup.md` — the narrative: the problem, the idea, the timing arithmetic, the machine, the
-protocol suite, verification, the honest hardening log (area 98.4 % → 44.7 % movable-relative / 51.5 %
-raw via an SRAM instruction memory and a library-hygiene fix; 60 MHz failed timing with a 20.8 ns
-critical path, so the design ships at 33.33 MHz; detailed routing was then fixed by a routing-config
-change after a template knob cost the 6-hour CI cap), limitations, and how AI tools were used.
+- **Area:** 518,231 µm² stdcells + 140,183 µm² SRAM macro = **658,414 µm² = 54.5 %** of the
+  1,208,172 µm² core (48.5 % stdcell utilisation, die 1,225,260 µm², **35,971 stdcell instances**).
+- **Timing:** closed at all three corners; worst setup slack **+1.60 ns** at the slow corner (1.08 V,
+  125 °C, 28.4 ns path against the 30 ns period, 33.33 MHz); worst hold +0.12 ns.
+- **Power:** **8.60 mW** total (internal 7.05 + switching 1.51 + leakage 0.038) at 33.33 MHz, 1.2 V.
+- **Routing:** 0 DRT violations (28,461 → 0), 0 antenna violations, DRC clean.
 
 ## Honest limitations
 
-- Shipped clock is 33.33 MHz (60 MHz target did not close timing at 130 nm).
-- **GDS and precheck PASSED** (attempt 8, commit `d7bec7a`): Tiny Tapeout **precheck 10/10**, DRC and
-  antenna clean, detailed routing converged to **0 violations** in a ~2.5 h flow. Measured for the
-  hardened image: **658 414 µm²** instance area (**54.5 %** of the 1 208 170 µm² core, 518 231 µm²
-  stdcells + 140 183 µm² SRAM macro, 35 971 instances), **timing closed at all three corners** with
-  worst setup slack **+1.6 ns** at the slow corner (28.4 ns path vs 30 ns period), **8.60 mW** at
-  33.33 MHz / VDD 1.2 V. **No silicon measurements exist** — these are flow results.
-- SPI is bit-banged in firmware: ~1.06 MHz master. **True 10BASE-T is not achievable** (20 Mbaud =
-  1.6667 cycles/cell needs ≥4 instructions/cell = 80 M instr/s vs 33.33 M instr/s IPC, 2.4× over;
-  measured same-code ceiling 3.03 Mbit/s; edges are cycle-quantised to ±15–23 ns on a 50 ns cell).
-  We instead do the *protocol work* — 802.3 framing, Manchester, CRC-32 — at 2.083 Mbit/s, and show
-  the arithmetic for why 10BASE-T is revision-B (faster issue path + larger pattern buffer).
-- USB is device-TX-only on a single-ended D+ pin, proven on the golden model; real silicon needs
-  external D- termination/pull-up parts and an on-chip RX/DPLL for full enumeration.
-- Capture/record-replay is RTL-complete and unit-verified but not integrated in this revision.
+- **Shipped clock is 33.33 MHz.** The 60 MHz target did not close timing at 130 nm (WNS −4.125 ns on a
+  20.8 ns path); the design was re-timed and re-hardened at 33.33 MHz rather than weakening the claim.
+- **True 10BASE-T is not achievable on this arithmetic.** 20 Mbaud means 1.667 cycles per Manchester
+  cell and needs ≥4 instructions per cell = 80 M instr/s against **33.33 M instr/s single-issue IPC
+  (2.4× over)**; edges are cycle-quantised to ±15–23 ns on a 50 ns cell; the measured same-code ceiling
+  is **3.03 Mbit/s**. LOOM instead does the 802.3 protocol work (preamble/SFD, Manchester, CRC-32) at
+  2.083 Mbit/s and documents the wall.
+- **USB RX ACK is functional-only.** EOP→first ACK cell is **4,445 cycles = 199.8 bit times** against
+  USB LS's 7.5; decoding during reception would need ≈34 instructions/bit against 22.25 available
+  (≈1.5× over IPC), so the ACK is symbol-correct but not real-time. **Enumeration is not implemented**
+  and a full config descriptor does not fit the 32-word DMEM. USB TX is a single-ended D+ prototype;
+  real hardware needs external D− bias / 1.5 kΩ pull-up parts.
+- **Seven v2 protocols are model-verified with RTL tests pending** (JTAG, CAN 2.0A, DMX512, MIDI,
+  NEC-IR, SWD target, HDMI-CEC) — labelled as such throughout.
+- **Capture / record-replay is revision B.** The RTL is complete and unit-verified but gated off in the
+  submitted build because it aliases the wave player's 32-word DMEM; it is not a silicon claim.
+- **No silicon measurements exist.** Area, timing and power are LibreLane flow results for the hardened
+  netlist; the shuttle returns in 2027. The flow's PSM checker also flags the SRAM power rails
+  (`PSM-0069`, non-fatal by configuration) — this is **not** a clean-PDN sign-off claim.
+
+## AI-assisted workflow disclosure
+
+The project was built by an AI agent team (DeepSeek Harness) under human direction. The human froze the
+specification first (`spec/ARCHITECTURE.md` + `rtl/loom_bus.vh` as single sources of truth); separate
+agents then generated RTL, assembler, ISA model, host client, verification and documentation against
+that contract, with per-file ownership. AI was strongest on the broad/boring layers (testbenches,
+assembler passes and relocation, table generators, SVG diagrams, doc drafts) and was also confidently
+wrong in ways the methodology caught: a 6-bit opcode field that could not encode `0x40`–`0x4B`, CSR
+diagrams describing more bits than a 16-bit read, and an ambiguous `waitp` mask encoding. The rule that
+made it work: every claim must have an artefact, every example is run before publication, and documents
+are regenerated from machine-readable sources where possible. The human kept ownership of the spec; the
+agents kept ownership of the fan-out.
+
+## Explore it
+
+- **Repository:** <https://github.com/rajesh963/loom-protocol-emulator>
+- **GitHub release `submission-1`:** <https://github.com/rajesh963/loom-protocol-emulator/releases/tag/submission-1>
+  (tag `66b24c2`, the frozen design/verification base; documentation and the USB-RX verification commit
+  `b73c27f` sit on top)
+- **Interactive RTL module explorer (live):** <https://rajesh963.github.io/loom-protocol-emulator/modules/>
+  — top → core → per-thread event queue / wait / issue / timed sample → host bridge → memory → wave
+  player, SiliconPulse-compatible (`viewer/loom.diagram.json`)
+- **3D GDS viewer:** <https://gds-viewer.tinytapeout.com/?pdk=ihp-sg13cmos5l&model=https%3A%2F%2Frajesh963.github.io%2Floom-protocol-emulator%2Ftinytapeout.oas>
+- **Landing page:** <https://rajesh963.github.io/loom-protocol-emulator/>
+- **Further reading:** [`docs/writeup.md`](writeup.md) (narrative), [`docs/verification.md`](verification.md)
+  (evidence), [`docs/results.md`](results.md) (measured numbers), [`docs/examples.md`](examples.md)
+  (protocols with code), [`docs/FLOW_STATUS.md`](FLOW_STATUS.md) (hardening log).

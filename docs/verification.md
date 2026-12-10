@@ -300,7 +300,7 @@ meta-test.
 > `make SRAM_SIM=1024`): **65 tests, 65 PASS, 0 FAIL, 0 SKIP in ≈315 s wall**. The FF regression
 > configuration is also **65/65** (≈315 s) — the two I²C gates skipped during bring-up are closed (§9.2),
 > **USB low-speed TX** is RTL-verified (2 tests), and the **USB-LS RX pin path**, the **USB-LS RX
-> firmware** (model-derived pin replay) and **Ethernet frame TX** are likewise RTL-verified (§9.1). **Design and verification are frozen at `7d2fb2f`.**
+> firmware** (model-derived pin replay) and **Ethernet frame TX** are likewise RTL-verified (§9.1). **Design is frozen at `7d2fb2f`; verification tip is `b73c27f` (65 tests).**
 > Gate level on that SHA (run `44068106013`): measured **`64/60/4` (tests/pass/skip) in 2 739.85 s** on the 64-test suite, with the **65-test expectation `TESTS=65 PASS=61 FAIL=0 SKIP=4`** (the added test is host-port only), module breakdown of the 65-test suite:
 > host 19 / isa 22 / timing 7+1 skip / cosim 3+3 skips / protocols 9 / usb_ls 2 / eth 1 /
 > usb_ls_rx 2; the four skips are exactly the RTL-backdoor-dependent tests. GL is slower than RTL because

@@ -7,18 +7,18 @@ that produced it) or explicitly `TBD`. Nothing here is an estimate dressed up as
 is a silicon measurement — no LOOM silicon exists yet.
 
 **Submission build:** SRAM `RM_IHPSG13_1P_1024x32` instruction memory + 32-word DMEM, **33.33 MHz**
-(`CLOCK_PERIOD` 30 ns), design commit **`d7bec7a`** (attempt 8); submitted tree **`352e473`** (docs/test/
-hygiene only since the design commit).
+(`CLOCK_PERIOD` 30 ns), design commit **`d7bec7a`** (attempt 8); submitted tree is git tag **`submission-1` = `66b24c2`**
+(docs/test hygiene only since the design commit; the 65-test verification tip is `b73c27f`).
 
 **FINAL: all four CI jobs GREEN on `7d2fb2f` (run `44068106013`) — `gds` ✅ · `precheck` ✅ ·
-`viewer` ✅ · `gl_test` ✅ (measured on the 64-test suite: `64/60/4` (tests/pass/skip) in 2 739.85 s; 65-test expectation `TESTS=65 PASS=61 FAIL=0 SKIP=4`)** — module breakdown of the 65-test suite
+`viewer` ✅ · `gl_test` ✅ (measured on the 64-test suite: `64/60/4` tests/pass/skip in 2 739.85 s; 65-test expectation `TESTS=65 PASS=61 FAIL=0 SKIP=4`)** — module breakdown of the 65-test suite
 host 19, isa 22, timing 7 + 1 skip, cosim 3 + 3 skips, protocols 9, usb_ls 2, eth 1, usb_ls_rx 2; the
 four skips are exactly the RTL-backdoor-dependent tests (`test_random_cosim.*` ×3 and
 `test_timing.test_queue_backpressure_schedule_exact`). CI evidence is `results.xml` from the
 `gatelevel_test_results` artifact plus the job log — **the CI gate-level job does not run with
-`WAVES=1`, so no gate-level FST is produced or claimed**. **Design and verification are frozen at
-`7d2fb2f`; the submission tree is git tag `submission-1`** (docs/hygiene commits only after the design
-freeze).
+`WAVES=1`, so no gate-level FST is produced or claimed**. **Design is frozen at
+`7d2fb2f`; the submission tree is git tag `submission-1` (`66b24c2`); the 65-test verification tip is
+`b73c27f`** (docs/test hygiene only after the design freeze).
 **GDS BUILD PASSED · PRECHECK 10/10 PASSED · DRC clean · timing closed at all three corners · 8.60 mW.**
 Gate-level: the first run was `57/60`, and the three failures were **one** root cause — DMEM is zeroed by
 a **simulation-only `initial` block** in `rtl/loom_mem.v` that is not synthesised, so the gate-level
