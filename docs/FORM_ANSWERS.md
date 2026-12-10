@@ -19,7 +19,7 @@ When the form opens, paste the fields below.
 | Team | Solo |
 | Repo URL | https://github.com/rajesh963/loom-protocol-emulator |
 | Public repo? | Yes (public since 2026-11-17) |
-| Release / tag | https://github.com/rajesh963/loom-protocol-emulator/releases/tag/submission-1 (tag `submission-1`; `submission-2` supersedes it with the post-freeze protocol set) |
+| Release / tag | https://github.com/rajesh963/loom-protocol-emulator/releases/tag/submission-2 (tag `submission-2`, current; `submission-1` is the tape-out-only release) |
 | Design SHA (frozen tape-out) | `7d2fb2f` |
 | Project name | LOOM — a programmable protocol loom |
 | Top module | `tt_um_rajesh963_loom` · 8×4 tiles · IHP CMOS5L · 33.33 MHz shipped design point |
@@ -55,7 +55,7 @@ JTAG TAP, CAN 2.0A, DMX512, MIDI, NEC-IR, SWD target and HDMI-CEC.
 
 - **RTL: 65/65 tests pass on both memory builds** (FF and SRAM-1024; ≈315 s each),
   reproducible from a clean clone.
-- **Gate-level: 65 tests, 61 pass / 4 skips (measured)** on the hardened netlist
+- **Gate-level: 65 tests, 61 pass / 4 skips (measured** in CI run `48467471086`, 3,302 s) on the hardened netlist
   (the 4 skips are the RTL-backdoor-dependent tests; CI evidence is `results.xml`
   plus the job-log matrix).
 - **100/100 differential co-simulation seeds** against an independent,
@@ -82,7 +82,7 @@ JTAG TAP, CAN 2.0A, DMX512, MIDI, NEC-IR, SWD target and HDMI-CEC.
 - Results (GDS/precheck/timing/power/GL): https://github.com/rajesh963/loom-protocol-emulator/blob/master/docs/results.md
 - Interactive RTL module explorer (live): https://rajesh963.github.io/loom-protocol-emulator/modules/
 - 3D GDS viewer (Tiny Tapeout): https://gds-viewer.tinytapeout.com/?pdk=ihp-sg13cmos5l&model=https%3A%2F%2Frajesh963.github.io%2Floom-protocol-emulator%2Ftinytapeout.oas
-- Release: https://github.com/rajesh963/loom-protocol-emulator/releases/tag/submission-1
+- Release: https://github.com/rajesh963/loom-protocol-emulator/releases/tag/submission-2
 
 ## Honest limitations (include if the form asks; do not omit)
 
