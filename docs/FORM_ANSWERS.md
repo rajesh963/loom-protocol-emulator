@@ -1,7 +1,14 @@
 # Submission-form answers (paste-ready)
 
-**Status:** Jane Street's official submission form is **not open yet** — as of
-2026-12-10 both the [competition blog post](https://blog.janestreet.com/protocol-emulator-asic-competition/)
+**Status: SUBMITTED — 2026-12-25.** The official Google Form
+(`https://docs.google.com/forms/d/e/1FAIpQLSedL7exSkltl9oOoXaoSXMcSUmv0WwTRk4mNAC9xCSn_HaEyQ/viewform`)
+was filled from this file and returned **"Your response has been recorded."**
+The submitted facts are in `.form/payload.json` (working copy) and summarised in
+`docs/SUBMISSION_CHECKLIST.md`. Judge tag: **`submission-2`**. Contact email used:
+**rajeshmalladi23@gmail.com**. One entry per team — do not resubmit; corrections go
+to `asic-competition@janestreet.com`.
+
+**Original note (form was not open):** as of 2026-12-10 both the [competition blog post](https://blog.janestreet.com/protocol-emulator-asic-competition/)
 and the [Tiny Tapeout competition page](https://tinytapeout.com/competitions/jane-street-tt-protocol-emulator/)
 say *"a final submission form will be added closer to the deadline"*. Deadline:
 **11:59 pm AoE (Anywhere on Earth), 18 January 2027**. The sign-up form only

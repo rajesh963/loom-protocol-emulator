@@ -68,6 +68,7 @@ Deadline: **2027-01-18**. Shuttle: March 2027, IHP CMOS5L, 8×4 tiles.
 | 30 | Formal properties F1–F9 (yosys SMT2 + z3) | `formal/` | verify | **in progress** |
 | 31 | Coverage matrix report | `test/coverage.json` | verify | TBD |
 | 32 | Optional demo video / scope captures | — | lead | optional |
+| 10 | **Submission form filed** | Google Form `1FAIpQLSedL7ex…` — response recorded **2026-12-25**; judge tag `submission-2`; run `48467471086` linked; contact rajeshmalladi23@gmail.com; shipping country India; feature=yes; opportunities=yes; TT terms agreed | lead | **done** |
 
 ## 4. Pre-submission smoke test
 
